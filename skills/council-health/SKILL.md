@@ -127,8 +127,9 @@ When the owner waves off a kind of item, record it in their words with
 1. `council state phase=learn`, then `council run close`. Tell the owner its warnings and each FAIL
    line, in plain words.
 2. Delete `<run>/scratch`, the runner's clone.
-3. End with one question: *build the proposals you pick with council-implement?* On a yes, hand it
-   the report's path; each picked proposal is a task, its `Fix:` line the ask.
+3. End with one `Next:` line (`${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`, The one
+   next step): *build the proposals you pick with council-implement?* On a yes, hand it the
+   report's path; each picked proposal is a task, its `Fix:` line the ask. None: *Next: nothing.*
 
 The owner can stop at any time: "give me what you have" is a partial report (status partial);
 "stop for tonight" is `council run close --status paused`.

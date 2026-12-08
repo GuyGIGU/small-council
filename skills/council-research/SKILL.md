@@ -128,7 +128,9 @@ for** a one-file lookup (just read it), or re-opening something the owner alread
    ```
 2. `council state deliverable=<path>`.
 3. **In chat:** the answer and its confidence; the three strongest pieces of evidence; your
-   decisions as consequences; the cost against the estimate; the path and the next step.
+   decisions as consequences; the cost against the estimate; the path. Last, one `Next:` line,
+   the step its What this changes suggests (`${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`,
+   The one next step).
 
 ## 6. Learn and close
 

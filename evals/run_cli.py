@@ -4070,6 +4070,7 @@ def runs_worktrees_close_and_find(tmp):
     cruns = os.path.join(crowd, ".council", "runs")
     write(os.path.join(cruns, "2026-01-01-000000-review", "session-state.md"),
           f"status: in-progress\nmode: council-review\nphase: work\nupdated: 2026-01-01 00:00\ncode-root: {ctop}\n")
+    write(os.path.join(cruns, "2026-01-01-000000-review", "brief.md"), "# Brief\n")   # a run of today's (D77, D85)
     for i in range(55):
         write(os.path.join(cruns, f"2026-09-17-1{i:05d}-plan", "session-state.md"),
               f"status: in-progress\nmode: council-plan\nphase: work\nupdated: 2026-09-17 10:00\ncode-root: C:/p/.claude/worktrees/w{i}\n")
@@ -9980,6 +9981,33 @@ def old_runs_refused(tmp):
           out + err)
 
 
+@part("lifecycle")
+def old_run_paused_by_open(tmp):
+    """A run an older version left in progress blocked every new run until it was closed by hand (twice, in real
+    projects). council run open now closes such a run paused itself, says so in one line with where its files are,
+    and opens the new run; a run this version can resume still blocks it, as before."""
+    repo = new_repo(tmp, "old-run-open")
+    write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+    old = council(repo, "run", "open", "council-plan")[1].strip().splitlines()[-1]
+    name, st = os.path.basename(old), os.path.join(old, "session-state.md")
+    write(st, read(st).replace("phase: convene", "phase: brief"))     # as the old engine left it, mid-Brief
+    code, out, err = council(repo, "run", "open", "council-review")
+    new = out.strip().splitlines()[-1] if out.strip() else ""
+    said = [line for line in err.splitlines() if name in line]
+    check("run open: an older version's run left in progress is closed paused, in one line naming why and where its "
+          "files are, and the new run opens",
+          code == 0 and "status: paused" in read(st) and len(said) == 1 and "closed it paused" in said[0]
+          and "it entered brief" in said[0] and old.replace("\\", "/") in said[0].replace("\\", "/")
+          and os.path.isdir(new) and new != old, out + err)
+    check("run open: stdout is still the new run's path alone", out.strip() == new, out)
+    council(repo, "run", "close", "--run", os.path.basename(new), "--status", "abandoned")
+    keep = council(repo, "run", "open", "council-plan")[1].strip().splitlines()[-1]
+    code, out, err = council(repo, "run", "open", "council-review")
+    check("run open: a run this version can resume still blocks a new one, and is left in progress",
+          code == 2 and "a run is already in progress on this working tree (%s)" % os.path.basename(keep) in err
+          and "status: in-progress" in read(os.path.join(keep, "session-state.md")), out + err)
+
+
 @part("reports")
 def reports_refusals(tmp):
     """The words and flags memory, map, fingerprint, doctor and prior refuse, each with its usage or the next
@@ -10670,6 +10698,39 @@ def book_in_doctor(tmp):
           code == 0 and "## Book" not in read(cfg_path) and "under .council; not written yet: stack" in old
           and "Fix: run a council-init refresh" in old and "no stack page yet" not in out, out + err)
 
+
+
+@part("book")
+def book_rulings_note_in_doctor(tmp):
+    """A design ruling the owner gave in chat, outside a run, was forgotten and argued again. council-init's note in
+    CLAUDE.md now tells every session to add such a ruling to the decisions log at once; council doctor names a note
+    written before that line (team sharing), and says nothing of a note that carries it or of no note at all."""
+    def finding(out, text):
+        lines = out.splitlines()
+        at = next((i for i, line in enumerate(lines) if line.startswith("WARN") and text in line), None)
+        return "" if at is None else lines[at] + "\n" + (lines[at + 1] if at + 1 < len(lines) else "")
+
+    repo = setup_repo(tmp, "rulings-note", {"a.py": "1\n"})
+    council(repo, "init", "scaffold", "--quick")
+    cfg = os.path.join(repo, ".council", "council.config.md")
+    write(cfg, read(cfg).replace("- sharing: just me", "- sharing: team"))     # a quick setup keeps it to you
+    code, out, err = council(repo, "doctor")
+    check("doctor: no Small Council note at all says nothing of the rulings line", "is an older one" not in out,
+          out + err)
+    old = "<!-- small-council:begin -->\n## Small Council\nThis repo uses the Small Council.\n<!-- small-council:end -->\n"
+    write(os.path.join(repo, "CLAUDE.md"), "# Project\n\n" + old + "\nAfter the note: our decisions log lives here.\n")
+    code, out, err = council(repo, "doctor")
+    said = finding(out, "is an older one")
+    check("doctor: an older note (no rulings line inside it, whatever the file says outside it) is a WARN naming the "
+          "file and a council-init refresh",
+          code == 0 and "CLAUDE.md" in said and "decisions log" in said and "council-init refresh" in said, out + err)
+    page = read(os.path.join(ROOT, "skills", "council-init", "SKILL.md"))
+    block = page[page.index("<!-- small-council:begin -->"):page.index("<!-- small-council:end -->")]
+    note = "\n".join(line.strip() for line in block.splitlines()) + "\n<!-- small-council:end -->\n"
+    write(os.path.join(repo, "CLAUDE.md"), "# Project\n\n" + note.replace("`<its path>`", "`.council/conventions.md`"))
+    code, out, err = council(repo, "doctor")
+    check("doctor: the note council-init writes today carries the rulings line, so doctor says nothing of it",
+          code == 0 and "is an older one" not in out, out + err)
 
 
 @part("build")

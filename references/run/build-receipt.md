@@ -2,7 +2,8 @@
 
 council-implement's Chair reads this file at Deliver, before the report is written
 (`skills/council-implement/SKILL.md`, section 6, step 1): the report's rules, its pictures, how
-open items close, the order of the commit, push and PR questions, and when to offer a review.
+open items close, and the one next step it ends with, then commit, push and PR. Every other mode's
+page points at The one next step below: it is the ending of every run's report, not only a build's.
 Nothing here applies before Deliver. Since 2026-11-19 the report of the redesign's section 8 (Works
 now, Does not work, Your decisions, Not proved, Noted for later, Cost, Undo) replaces the
 eight-line receipt this file used to hold (D58); its rules stand where the report keeps them:
@@ -53,10 +54,24 @@ user ruled on it.
 - The config's `- open items:` line is still read and changes nothing in a build: the fix round
   never asks, and nothing is fixed after it without the user's word.
 
+### The one next step
+
+Every council run's report ends with one line, *Next: <the step>*, a yes/no the owner can answer in
+a word: the step you recommend, never a menu, never two. The first that holds:
+1. **Something is left open** (Does not work, Your decisions): its fix, on the owner's word; for a
+   review or a health pass, building the fix with council-implement. Never commit, push or PR yet.
+2. **A build left work uncommitted or unpushed** (check `git status` and the branch against its
+   remote): *"Next: commit and push <branch>?"*, the first answer offered; with the PR text too
+   when the owner asked for a PR. A yes runs the steps below, in their order.
+3. **The next step of the work it came from:** the plan's or the post-game's next task not yet
+   built, a plan's build, research's suggested next mode, a post-game's next move.
+4. **Nothing:** *"Next: nothing — it is done."*
+
 ### Commit, push and PR
 
-Commit, push and PR stay questions under either setting: ask them last, on their own, once the reader and the
-runner are back, never beside a fix question, and in this order:
+Commit, push and PR stay questions under either setting: they are the one next step's answer
+(above), asked last, on their own, once the reader and the runner are back, never beside a fix
+question; on a yes, in this order:
 1. **The freeze:** `council pushes` reads the config's `- pushes:` line (missing means `on`). Under
    `off`, or `off until <date>` before that date, the freeze holds push and PR only: commit as
    authorized, record the commit in the log, and stop; the report's Works now ends with the
@@ -68,10 +83,8 @@ runner are back, never beside a fix question, and in this order:
    line), in the owner's terms; print `<run>/pr-body.md` for the user's edit or OK. The PR question comes only
    after that OK.
 
-### The review offer
+### No post-game, no review offer
 
 A build offers no post-game (D80): it has checked the owner's own words already, part by part, and
-the report says how each part stands. The post-game stays for work built outside the council, or
-when the owner asks for one.
-
-Then offer a council review of the "Ready for review" files; a Squad is usually right.
+the report says how each part stands. Nor does it offer a review: its reader and runner have read
+and run the change. Both stay for work built outside the council, or when the owner asks.

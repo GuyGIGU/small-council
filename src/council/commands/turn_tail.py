@@ -1,6 +1,7 @@
 """What the session's own transcript says at a turn's end, for council run turn-end (the Stop hook): whether a
 background task the Chair started since the owner's last message is still out (a Bash or PowerShell call run in the
-background, a background agent, a Monitor), and whether it passed a run's first status card on to the owner. Only
+background, a background agent, a Monitor), whether it passed a run's first status card on to the owner, and the
+question(s) its text asked the owner, which a run's wait keeps word for word. Only
 the file's tail is read (TAIL bytes), found by the session id as council run audit finds it (audit.find_transcript).
 A file it can't find or read answers None, and the hook then does what it did before this reader (D20)."""
 from __future__ import annotations
@@ -14,6 +15,7 @@ LAUNCHED = ("Async agent launched", "Command running in background")    # a tool
 NOTICE = re.compile(r"<task-notification>.*?<tool-use-id>\s*([^<\s]+)\s*</tool-use-id>(.*?)</task-notification>",
                     re.DOTALL)
 STILL = re.compile(r"<status>\s*(running|pending|started)\s*</status>", re.IGNORECASE)   # a notice of no end
+ASKED = 1500                                      # the most characters of the Chair's question(s) a wait keeps
 
 
 class Tail(NamedTuple):
@@ -87,6 +89,19 @@ def background_out(tail: Tail) -> bool:
                 if not STILL.search(rest):
                     out.discard(ident)
     return bool(out - {""})
+
+
+def asked(tail: Tail, most: int = ASKED) -> str:
+    """The question(s) the Chair's text asked the owner since their last message, word for word on one line: the
+    last text block that holds a '?', from its first line with one to the block's end, at most `most` characters
+    (cut at a word, with '…'); '' when no text since then asks anything."""
+    texts = [str(block.get("text", "")) for line in tail.lines[tail.prompt + 1:] if line.get("type") == "assistant"
+             for block in _blocks(line) if block.get("type") == "text"]
+    last = next((text for text in reversed(texts) if "?" in text), "")
+    lines = last.split("\n")
+    first = next((at for at, line in enumerate(lines) if "?" in line), len(lines))
+    flat = " ".join(" ".join(lines[first:]).split())
+    return flat if len(flat) <= most else flat[:most].rsplit(" ", 1)[0] + " …"
 
 
 def relayed(tail: Tail, words: str) -> bool:

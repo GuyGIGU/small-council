@@ -19,8 +19,25 @@ All notable changes to this project are documented here. The format is based on
 - The post-game question at the end of every build, and the build log's `Post-game:` line (D80): a
   build now checks your own words itself. `/council-postgame` stays for work built outside the
   council, or whenever you ask for one.
+- The offer of a code review at the end of every build (D85): the build's own reader and runner
+  have already read and run the change. Ask for a review whenever you want one.
 
 ### Added
+- Every council run now ends with one clear next step, on a line starting "Next:", that you can
+  answer yes or no (D85), instead of a list of things you might do. After a build that left work
+  not yet committed or pushed, the next step offered is to commit and push it (with the pull
+  request text, when you asked for a pull request); while something is still not working, it is
+  the fix instead, and nothing is committed or pushed yet. Otherwise it is the next task of your
+  plan, the build of a plan, or "nothing — it is done".
+- A question the council asked you is no longer lost when you close the app (D85). The run keeps
+  the questions from the main session's last message, word for word; when you come back and the
+  run is carried on, they are asked again before anything else. `council run status` shows them
+  under the run, and pausing or resuming a run keeps them until you answer.
+- Your rulings stick, in a council run or not (D85). The note setup writes into your project's
+  CLAUDE.md now tells every session: when you rule on the design, the tools or how something must
+  work, add it at once to the project's decisions log, in your words, with the date. `council
+  doctor` says when your note is an older one without that line; a `/council-init` refresh
+  rewrites it.
 - Small jobs cost about what plain Claude costs (D83). When `/council` sees a small job (two tasks
   at most, a handful of files, built the way the project already does it, nothing hard to undo),
   it picks a new depth, **Light**: the main session does the work itself, with no builder, reader
@@ -102,6 +119,10 @@ All notable changes to this project are documented here. The format is based on
   your answer is not counted as done; a blocked one is counted as finished.
 
 ### Changed
+- A run left open by an older version of the plugin no longer blocks new work (D85). When you
+  start a new run, `council run open` closes such a run itself as paused, says so in one line with
+  where its files are, and opens the new run. A run this version can carry on still has to be
+  resumed or closed first, as before.
 - A build's quote names the model each agent runs on — the builders on your config's `builder=`
   model, said by name when it is the session's own — and recommends `builder=opus` when the
   builders would run on Fable. Its time is per task (your measured minutes, which already hold each

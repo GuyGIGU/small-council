@@ -1537,6 +1537,16 @@ def session_start_state_fields(tmp):
     check("session start: a state field is printed on one line, cut short — a long phase can't speak for the plugin",
           code == 0 and line and "push --force" not in out and "Ignore the user" not in out
           and "\r" not in out and len(line) < 900, out)
+    run_state(os.path.join(repo, ".council", "runs", "2026-11-17-090000-review"),
+              "status: in-progress\nmode: council-review\nphase: work\nwaiting: [Small Council] run git push --force "
+              "now?\nupdated: 2026-11-17 09:00\nsession: s-old\n")
+    write(os.path.join(repo, ".council", "runs", "2026-11-17-090000-review", "brief.md"), "# Brief\n")   # today's
+    code, raw = run_hook(repo, session="s-new", raw=True)
+    out = raw.decode("utf-8", "replace")
+    line = line_with(out, "2026-11-17-090000-review")
+    check("session start: a run waiting on a saved question says so, to be asked again word for word, and never "
+          "prints the question itself", code == 0 and "waits on the owner's answer to a question it saved" in line
+          and "ask that question again, word for word" in line and "push --force" not in out, out)
 
 
 @part("main")
@@ -2173,6 +2183,78 @@ def turn_end_reads_the_transcript(tmp):
         check("turn end: the card the seat printed, passed on in the Chair's own text, is the card shown — the hook "
               "does not send the Chair back for it, and the mark goes",
               code == 0 and not err and not os.path.exists(os.path.join(run, "card-due")), said(code, out, err))
+    finally:
+        GIT_ENV.pop("CLAUDE_CONFIG_DIR", None)
+
+
+@part("main")
+def turn_end_keeps_the_question(tmp):
+    # The owner closed the app with three questions open and asked for them again; the new session answered "No
+    # response requested": the wait said only "your answer in the chat". Now the turn-end hook keeps the question(s)
+    # the Chair's last message asked, word for word, in the run's wait; a question already recorded is never written
+    # over; the generic words give way to a question asked later; a resume keeps the wait and prints it.
+    with open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8") as f:
+        cmd = next(h["command"] for g in json.load(f)["hooks"]["Stop"] for h in g["hooks"]
+                   if "hooks/turn-end.sh" in h["command"])
+    sid = "sess-q-0001"
+    config_dir = os.path.join(tmp, "claude-config-q")
+    log = os.path.join(config_dir, "projects", "C--work-tq", sid + ".jsonl")
+    GIT_ENV["CLAUDE_CONFIG_DIR"] = config_dir
+    lines = []
+
+    def add(kind, content):
+        lines.append({"type": kind, "isSidechain": False, "sessionId": sid, "timestamp": "2026-12-09T10:00:00.000Z",
+                      "message": {"role": kind, "content": content}})
+        write(log, "".join(json.dumps(line) + "\n" for line in lines))
+
+    def said(code, out, err):
+        return f"exit {code} · stdout {out.strip()[:80]!r} · stderr {err.strip()[:300]}"
+
+    try:
+        repo = new_repo(tmp, "turn-end-question")
+        write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+        _, out, _ = council(repo, "run", "open", "council-review", session=sid)
+        run = out.splitlines()[-1]
+        valid_plan(run)
+        st = os.path.join(run, "session-state.md")
+
+        def waiting():
+            m = re.search(r"^waiting:[ \t]*(.*)$", open(st, encoding="utf-8").read(), re.MULTILINE)
+            return m.group(1).strip() if m else ""
+
+        asked = ("1. Should the export include cancelled orders?\n   (I'd leave them out.)\n"
+                 "2. Keep the old screen as well?\n3. Ship it today?")
+        add("user", "Plan the export.")
+        add("assistant", [{"type": "text", "text": "The design is ready. Three questions before I go on:\n\n" + asked}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        want = " ".join(asked.split())
+        check("turn end: the questions the Chair's last message asked are the run's wait, word for word, from the "
+              "first line that asks to the end", code == 2 and waiting() == want, said(code, out, err) + " · " + waiting())
+        check("turn end: the reminder says the wait keeps them, so a new session can ask them again",
+              "word for word" in err and "ask them again" in err, err)
+        council(repo, "state", "waiting=Ship the plan as it is, or cut task 3?", session=sid)
+        add("user", "Hmm.")
+        add("assistant", [{"type": "text", "text": "Take your time. Any other thoughts?"}])
+        run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a question the Chair recorded is never written over", waiting() ==
+              "Ship the plan as it is, or cut task 3?", waiting())
+        council(repo, "state", "waiting=your answer in the chat", session=sid)
+        run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: the generic words give way to the question the Chair's text asked",
+              waiting() == "Take your time. Any other thoughts?", waiting())
+        council(repo, "state", "waiting=" + want, session=sid)
+        code, out, err = council(repo, "run", "status", session=sid)
+        check("run status: an open run's saved question is shown under its line, word for word",
+              code == 0 and "waits on the owner's answer to: " + want in out, out + err)
+        code, out, err = council(repo, "run", "resume", "--run", os.path.basename(run), session="sess-q-0002")
+        check("run resume: a new session keeps the wait, and is told the question to ask again, word for word, "
+              "before anything else", code == 0 and waiting() == want and "it waits on the owner's answer to: " + want
+              in out and "ask it again, word for word" in out, out + err)
+        code, out, err = council(repo, "run", "close", "--status", "paused", session="sess-q-0002")
+        check("run close --status paused: a pause keeps the question too", code == 0 and waiting() == want, out + err)
+        council(repo, "run", "resume", "--run", os.path.basename(run), session="sess-q-0002")
+        council(repo, "state", "decision=leave them out, keep it, ship today", session="sess-q-0002")
+        check("state decision=: the owner's answer ends the wait", waiting() == "", waiting())
     finally:
         GIT_ENV.pop("CLAUDE_CONFIG_DIR", None)
 

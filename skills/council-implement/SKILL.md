@@ -10,7 +10,7 @@ does the task, proved by a run. A fresh `small-council:council-builder` per task
 code root (D42) or each in its own copy (D82); you build only in Light (D83), by
 `references/run/builder-rules.md`. Two fixed seats, the **reader** and the **runner**
 (`small-council:council-worker`), check the whole change. This page is the whole method: no
-other skill, no stage doctrine.
+other skill.
 
 **Calling the helper.** Always a plain `council <command>` (if `command -v council` fails,
 `bash "${CLAUDE_PLUGIN_ROOT}/bin/council" <command>` in full), never piped into head, tail or grep:
@@ -194,7 +194,7 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
    - **Cost** — tokens (the spend line `council status` prints) and minutes, against the estimate.
    - **Undo** — one sentence: *"To take the whole build back, say so: `council restore show`
      prints the commands that put every file back as it was before it (restore point <sha>)."*
-6. Commit, push and PR: build-receipt.md, What follows the report.
+6. The next step, commit, push and PR: build-receipt.md, What follows the report.
 
 ## 7. Learn and close
 

@@ -10,7 +10,7 @@ what was asked, on the code as it is. One fixed seat, the **designer**
 (`small-council:council-worker`), reads the book and the code under the request; a second,
 independent designer joins only for a decision that is hard to undo. No expert seat is dispatched:
 a watch list is reading the designer is handed for a protected subject. This page is the whole
-method: it invokes no other skill and reads no stage doctrine. You write no code, ever.
+method: it invokes no other skill. You write no code, ever.
 
 **Calling the helper.** Always a plain `council <command>` (if `command -v council` fails,
 `bash "${CLAUDE_PLUGIN_ROOT}/bin/council" <command>` in full), never piped into head, tail or grep:
@@ -36,9 +36,8 @@ and plan from its answer.
    CSV with one row per order downloads." Add what is out of scope. These lines become the plan's
    Done when and the tests council-implement's runner proves.
 5. **At most one question**, and only when the lines cannot be written without it, with your
-   recommended answer first: *"Should the export include cancelled orders? I'd leave them out, as
-   the report does."* The owner's answer goes under ask.md's `## Later, in your words` as
-   `- <date>: "<their words>"`.
+   recommended answer first: *"Should the export include cancelled orders? I'd leave them out."* The
+   owner's answer goes under ask.md's `## Later, in your words` as `- <date>: "<their words>"`.
 
 ## 2. Prepare
 
@@ -172,7 +171,8 @@ run: <run folder name>
    `## Noticed` line, `council book note`.
 2. `council state phase=learn`, then `council run close`; tell the owner its warnings in plain
    words. Delete `<run>/scratch`.
-3. End with one question: *build it with council-implement?*
+3. End with *Next: build it with council-implement?* (`references/run/build-receipt.md`, The one
+   next step).
 
 The owner can stop at any time: "give me what you have" is a partial plan (status partial, what is
 missing listed); "stop for tonight" is `council run close --status paused`.

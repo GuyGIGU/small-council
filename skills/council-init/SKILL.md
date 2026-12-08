@@ -182,14 +182,17 @@ Then:
 
 1. **The CLAUDE.md pointer** — in `AGENTS.md` instead if that's the repo's convention; create
    `CLAUDE.md` if neither exists. Idempotent: replace an existing marked block in place, including a
-   legacy `<!-- ultra-council:begin -->` block, rather than appending a second one.
+   legacy `<!-- ultra-council:begin -->` block, rather than appending a second one. Fill the
+   decisions log's path as `council book` prints it.
    ```
    <!-- small-council:begin -->
    ## Small Council
    This repo uses the Small Council (council home: `.council/`). Main session: check `.council/map.md`
    when orienting in unfamiliar code; for substantial work, suggest a council mode and get a go-ahead
-   before any multi-agent run; `council run status` shows open runs. Subagents and council workers:
-   ignore this section.
+   before any multi-agent run; `council run status` shows open runs. When the owner rules on the
+   design, the stack or how something must work, in a council run or not, add it at once to the
+   decisions log, `<its path>`, as a new entry in their words with the date. Subagents and council
+   workers: ignore this section.
    <!-- small-council:end -->
    ```
 

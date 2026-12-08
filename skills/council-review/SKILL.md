@@ -177,9 +177,10 @@ ids in chat; what happens and what it costs, with a recommendation.
 1. `council state phase=learn`, then `council run close`. Tell the owner its warnings and each FAIL
    line, in plain words. Show the closing card once, as the close's reminder says.
 2. Delete `<run>/scratch`, the runner's clones.
-3. End with one question: *fix these with council-implement?* Default: every serious item this
-   change introduced or touched (origin unknown counts as the change's own); your decisions go in
-   it with your recommendation first. On a yes, hand it the review's path.
+3. End with one `Next:` line (`${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`, The one
+   next step): *fix these with council-implement?* Default: every serious item this change
+   introduced or touched (origin unknown counts as the change's own); your decisions go in it with
+   your recommendation first. On a yes, hand it the review's path. Nothing to fix: *Next: nothing.*
 4. After a quick setup (`setup: quick` in the config), one last line, once:
    `/council-init` does the full setup — the checks probed, the map. A yes to the fix runs it
    first, without offering it again.

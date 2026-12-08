@@ -248,6 +248,21 @@ check("build (D80): no post-game question at the end of a build, no log line rec
       and "Post-game: offered" not in skill["council-implement"] and "Want a post-game?" not in build_receipt
       and "A build offers no post-game (D80)" in receipt_flat and "post-game question" not in skill["council"]
       and "work built outside the council, or when the owner asks" in flat(skill["council-postgame"]))
+check("endings (D85): every run's report ends with one Next: line, its rule said once in build-receipt.md (left open: "
+      "the fix; a build's uncommitted or unpushed work: commit and push, first; else the next step, or nothing) and "
+      "every mode's page points at it; a build offers no review beside it",
+      "### The one next step" in build_receipt and "Next: commit and push <branch>?" in receipt_flat
+      and "the first answer offered" in receipt_flat and 'Next: nothing — it is done.' in receipt_flat
+      and "Nor does it offer a review" in receipt_flat and "a Squad is usually right" not in receipt_flat
+      and "The next step, commit, push and PR: build-receipt.md, What follows the report." in impl_flat
+      and all("build-receipt.md`, The one next step" in flat(skill[mode]) for mode in
+              ("council-review", "council-research", "council-health", "council-postgame"))
+      and "build-receipt.md`, The one next step" in flat(skill["council-plan"]))
+check("rulings stick (D85): council-init's CLAUDE.md note tells every session to add the owner's rulings to the "
+      "decisions log at once, its path filled from council book, in the one marked block",
+      "in a council run or not, add it at once to the decisions log" in flat(skill["council-init"])
+      and "Fill the decisions log's path as `council book` prints it" in flat(skill["council-init"])
+      and skill["council-init"].count("<!-- small-council:begin -->") == 1)
 check("build quote (D81): names each agent's model (inherit said as the session's model, Fable builders with "
       "builder=opus recommended), prices each task at the measured figure and what a task could reach, its time from "
       "`- tasks take:` with the checks once before and once at the end; with no figure, or one measured on another "

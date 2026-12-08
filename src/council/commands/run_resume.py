@@ -48,6 +48,9 @@ def main(args: cli.Args, words: list[str]) -> int:
     seats = runs.seat_summary(run)
     if seats:
         cli.say("seats — " + seats)
+    asked = resolve.field(run, "waiting")
+    if asked:
+        cli.say(waits_on(asked))
     others = resolve.names([f for f in resolve.open_runs(home, tree, "in-progress") if f.split("/")[-1] != run.name])
     if others:
         cli.warn("council: another run is in progress on this working tree (%s) — pass --run %s to every command for "
@@ -59,6 +62,16 @@ def main(args: cli.Args, words: list[str]) -> int:
         cli.warn("council: its code root %s no longer exists — the run cannot go on; close it: council run close --run "
                  "%s --status abandoned" % (croot, run.name))
     return 0
+
+
+def waits_on(asked: str) -> str:
+    """The line a resumed run waiting on the owner prints: its saved question(s), to be asked again word for word
+    before anything else (references/run/resume.md)."""
+    from council.commands.turn_end import UNSAVED       # the wait's words when no question was saved
+    if asked == UNSAVED:
+        return ("it waits on the owner's answer, and no question was saved — before anything else, ask the owner "
+                "what they were deciding (session-state.md and ask.md say where it stopped)")
+    return "it waits on the owner's answer to: %s — before anything else, ask it again, word for word" % asked
 
 
 def _unclose(run: Path) -> None:

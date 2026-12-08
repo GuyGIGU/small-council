@@ -69,7 +69,9 @@ def main(args: cli.Args, words: list[str]) -> int:
     if said:
         cli.warn("council: " + said)
     top = _code_root(args.value("code-root"))
-    existing, paused = (resolve.names(resolve.open_runs(home, top, s)) for s in ("in-progress", "paused"))
+    paused_now = _pause_old(home, top)
+    existing, paused = (resolve.names([f for f in resolve.open_runs(home, top, s) if f not in paused_now])
+                        for s in ("in-progress", "paused"))
     if existing and not args.value("alongside"):
         raise cli.Refusal("a run is already in progress on this working tree (%s) — resume it, close it (council run "
                           "close --run <folder> --status abandoned), or open this one with --alongside and pass --run "
@@ -94,6 +96,34 @@ def main(args: cli.Args, words: list[str]) -> int:
     if mode in ASKED:
         cli.warn("council: save the user's request word for word in %s/%s before anything else" % (run, request.ASK))
     return 0
+
+
+def _pause_old(home: str, top: str) -> list[str]:
+    """Each run in progress on this tree that an older Small Council opened on a path this version can't carry on
+    (stages.old_path, D77) closed paused, as `council run close --status paused` closes it, with one line each. A run
+    this version can resume is left as it is, and so is one whose close is refused: the refusal below names it.
+    The folders it closed."""
+    import contextlib
+    import io
+
+    from council.commands import run_close
+    from council.records import stages
+    done = []
+    for folder in resolve.open_runs(home, top, "in-progress"):
+        why = ""
+        with contextlib.suppress(Exception):
+            why = stages.old_path(Path(where.native(folder)))
+        if not why:
+            continue
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                run_close.main(cli.parse(["--run", folder, "--status", "paused"]), [])
+        except (cli.Refusal, OSError, paths.RecordError):
+            continue
+        cli.warn("council: run %s was opened by an older Small Council and can't be carried on (%s) — closed it "
+                 "paused; its files stay in %s" % (folder.rsplit("/", 1)[-1], why, folder))
+        done.append(folder)
+    return done
 
 
 def _theirs(home: str, top: str, session: str) -> str:

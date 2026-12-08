@@ -177,8 +177,9 @@ Prepare, and each part's citation.
 2. `council state phase=learn`, then `council run close`. Tell the owner its warnings and each FAIL
    line in plain words, and show the closing card once.
 3. Delete `<run>/scratch`, the runner's clones.
-4. End with the next move as one yes/no question (the template's table). Every hand-off continues
-   the same request file.
+4. End with the next move as one `Next:` yes/no question (the template's table;
+   `references/run/build-receipt.md`, The one next step). Every hand-off continues the same request
+   file.
 
 The owner can stop the run at any time: "give me what you have" is a partial delivery; "stop for
 tonight" is `council run close --status paused`, and `--status abandoned` is a stop for good.

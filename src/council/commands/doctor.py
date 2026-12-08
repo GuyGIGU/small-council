@@ -2,7 +2,7 @@
 fix — the config, the expert seats an older one still carries, and its gates; open runs left behind, run plans and
 event streams; the memory;
 the book; the map; the stack fingerprint; what .council/.gitignore keeps out; and, when sharing is just me, what still
-shares it. Exit 1 when there is an error."""
+shares it, else a CLAUDE.md note too old to carry the rulings line. Exit 1 when there is an error."""
 from __future__ import annotations
 
 import contextlib
@@ -18,6 +18,7 @@ from council.records import home as where
 from council.records import plan as plan_file
 
 STALE_DAYS = 2              # find -mtime +2: open for three whole days or more
+RULINGS = b"decisions log"  # the words council-init's note carries since it tells sessions to log the owner's rulings
 
 
 class Doctor:
@@ -254,8 +255,13 @@ def kept_out(doc: Doctor) -> None:
         doc.warn(".council/.gitignore doesn't ignore asks/ — the user's own words would be committed",
                  "the next council run open adds 'asks/'; if the team shares requests on purpose, write '!asks/' "
                  "instead")
+    from council.commands import sharing as shared
     if sharing.sharing(home) == "just me":
-        from council.commands import sharing as shared
         for done, what, fix in shared.rows(doc.home):
             if not done:
                 doc.warn(what, fix)
+        return
+    old = shared.notes_without(doc.home, RULINGS)
+    if old:
+        doc.warn("the Small Council note in %s is an older one: it doesn't tell every session to add the owner's "
+                 "rulings to the decisions log at once" % " and ".join(old), "a council-init refresh rewrites it")
