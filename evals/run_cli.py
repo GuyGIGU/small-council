@@ -10834,6 +10834,10 @@ def build_measures_its_pace(tmp):
         retime(run, {("task-1", "running"): [0], ("task-1", "done"): [20], ("task-2", "running"): [30, 50],
                      ("task-2", "done"): [40, 64], ("task-3", "running"): [70], ("task-3", "done"): [100]})
 
+    def builders(pace):
+        """build-pace.tsv's builder rows (D81), not the whole runs' (D84)."""
+        return [line for line in read(pace).splitlines()[1:] if line.split("\t")[6:7] == ["builder"]]
+
     def closed(repo):
         to_deliver(repo)
         council(repo, "state", "phase=learn")
@@ -10890,10 +10894,10 @@ def build_measures_its_pace(tmp):
           and "council: the next build's quote uses about 300k tokens (could reach 400k) and 24 minutes a task on "
           "inherit, from 3 tasks" in out, out + err + after)
     check("run close: the build's tasks are kept in the home's build-pace.tsv, one row each, with the model",
-          read(pace_path).splitlines() == ["date\trun\ttask\tmodel\ttokens\tminutes",
-                                           "%s\t%s\ttask-1\tinherit\t200000\t20.0" % (today, os.path.basename(run)),
-                                           "%s\t%s\ttask-2\tinherit\t400000\t24.0" % (today, os.path.basename(run)),
-                                           "%s\t%s\ttask-3\tinherit\t\t30.0" % (today, os.path.basename(run))],
+          read(pace_path).splitlines() == ["date\trun\ttask\tmodel\ttokens\tminutes\tkind\tchair",
+                                           "%s\t%s\ttask-1\tinherit\t200000\t20.0\tbuilder\t" % (today, os.path.basename(run)),
+                                           "%s\t%s\ttask-2\tinherit\t400000\t24.0\tbuilder\t" % (today, os.path.basename(run)),
+                                           "%s\t%s\ttask-3\tinherit\t\t30.0\tbuilder\t" % (today, os.path.basename(run))],
           read(pace_path))
 
     run = opened(repo, "sPace3")
@@ -10930,9 +10934,15 @@ def build_measures_its_pace(tmp):
           code == 0 and "about 150k tokens (could reach 150k) and 18 minutes a task on opus, from 1 task" in out
           and "builder=150k, verifier=80k (builder measured %s on opus, could reach 150k) # a guess" % today
           in read(config_path) and "- tasks take: 18 min (measured %s on opus, could reach 18)" % today in read(config_path)
-          and [line.split("\t")[3] for line in read(pace_path).splitlines()[1:]].count("inherit") == 4
-          and read(pace_path).splitlines()[-1].split("\t")[2:5] == ["task-1", "opus", "150000"],
+          and [line.split("\t")[3] for line in builders(pace_path)].count("inherit") == 4
+          and builders(pace_path)[-1].split("\t")[2:5] == ["task-1", "opus", "150000"],
           out + err + read(config_path) + read(pace_path))
+    last = read(pace_path).splitlines()[-1].split("\t")
+    check("run close: a build's complete close also adds the whole run's row (D84) — every agent's tokens, its "
+          "minutes, on the session's model, no Chair figure with no transcript — and says nothing of the Chair's "
+          "share it did not measure",
+          last[1:5] == [os.path.basename(run), "run", "inherit", "150000"] and last[6:] == ["implement", ""]
+          and "Chair's own work" not in out, out + err + read(pace_path))
 
     fixing = build("pace-fix", cfg)
     run = opened(fixing, "sPaceFix", "input=.council/reviews/2026-12-08-review.md")
@@ -10957,6 +10967,113 @@ def build_measures_its_pace(tmp):
     check("run close --status paused: a paused build writes no measured figure and says nothing of it",
           code == 0 and read(os.path.join(held, ".council", "council.config.md")) == cfg
           and "next build's quote" not in out + err, out + err)
+
+
+@part("lifecycle")
+def runs_priced_from_their_history(tmp):
+    """Honest prices for every kind of run (D84): `council run open` writes a review's, a plan's, a research run's, a
+    health pass's and a post-game's estimate from the project's own runs of that kind on the session's model, else
+    the kind's default, with the Chair's share in the total and on its own chair-tokens row (measured, else 30% of the
+    agents'), and says the quote; a complete close adds the run's agents' tokens, its minutes and the Chair's own
+    tokens to build-pace.tsv beside the builders' rows; figures on another model are not reused; a paused or abandoned
+    close adds nothing; a build's open says the Chair's share it adds."""
+    today = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+    repo = new_repo(tmp, "priced")
+    write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+    pace_path = os.path.join(repo, ".council", "build-pace.tsv")
+    ccfg = os.path.join(tmp, "priced-config")
+
+    def transcript(sid, model, size):
+        """The session's transcript: one main-thread call on this model, its context this size, at this moment."""
+        at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        write(os.path.join(ccfg, "projects", "eval-project", sid + ".jsonl"), json.dumps(
+            {"type": "assistant", "timestamp": at, "sessionId": sid, "message": {
+                "id": "m-" + sid + str(size), "model": model, "role": "assistant", "content": [],
+                "usage": {"input_tokens": size, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}})
+            + "\n")
+
+    def opened(mode, sid):
+        env = dict(session(sid), CLAUDE_CONFIG_DIR=ccfg)
+        code, out, err = council(repo, "run", "open", mode, "--alongside", env=env)
+        run = out.strip().splitlines()[-1] if out.strip() else ""
+        return code, run, err, (read(os.path.join(run, "run-plan.tsv")) if run else "")
+
+    def rows_of(plan):
+        return [line for line in plan.splitlines() if "\testimated-tokens\t" in line or "chair-tokens\t" in line]
+
+    want = {"council-review": ("650000", "150000"), "council-plan": ("325000", "75000"),
+            "council-research": ("520000", "120000"), "council-health": ("325000", "75000"),
+            "council-postgame": ("455000", "105000")}
+    for mode, (total, share) in want.items():
+        transcript("sPrice-" + mode[8:], "claude-opus-5-5", 1000)
+        code, run, err, plan = opened(mode, "sPrice-" + mode[8:])
+        pcode, pout, perr = council(repo, "run", "plan", "check", "--run", os.path.basename(run))
+        check("run open %s: with no history, its plan holds the kind's default for the agents plus 30%% for the "
+              "Chair (%s), the Chair's share on its own row, says the quote, and passes the plan check untouched"
+              % (mode, total),
+              code == 0 and pcode == 0 and "budget\trun\testimated-tokens\t%s\tthe agents " % total in plan
+              and "budget\trun\tchair-tokens\t%s\tthe Chair's own share, 30%% of the agents'" % share in plan
+              and "a default until this project's" in plan and "on opus are measured" in plan
+              and "council: the quote for this " in err and "on its own line" in err, err + "\n".join(rows_of(plan))
+              + pout + perr)
+        council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    check("run close --status abandoned: a run given up on adds nothing to the history", not os.path.exists(pace_path))
+
+    transcript("sPriceOne", "claude-opus-5-5", 1000)
+    code, run, err, plan = opened("council-review", "sPriceOne")
+    name = os.path.basename(run)
+    write_plan(run, selected=("chair", "reader", "runner"), verification="self", estimated_tokens=650000)
+    for slug, agent, tokens in (("reader", "pa1", "300000"), ("runner", "pa2", "100000")):
+        write(os.path.join(run, "seats", slug + ".md"), "# %s\n## Index\nnone\n" % slug)
+        council(repo, "seat", slug, "running", "agent=" + agent, "--run", name)
+        council(repo, "seat", slug, "done", "agent=" + agent, "tokens=" + tokens, "--run", name)
+    council(repo, "run", "close", "--status", "paused", "--run", name, env={"CLAUDE_CONFIG_DIR": ccfg})
+    check("run close --status paused: a paused run adds nothing to the history", not os.path.exists(pace_path))
+    council(repo, "run", "resume", "--run", name, env=session("sPriceOne"))
+    to_deliver(repo, "--run", name)
+    transcript("sPriceOne", "claude-opus-5-5", 100000)                 # the Chair's context grew to 100k after the resume
+    code, out, err = council(repo, "run", "close", "--run", name, env={"CLAUDE_CONFIG_DIR": ccfg})
+    rows = read(pace_path).splitlines() if os.path.exists(pace_path) else []
+    cells_ = rows[-1].split("\t") if rows else []
+    check("run close: a review's complete close adds one row of its kind — its agents' 400k, its minutes and the "
+          "Chair's own 100k, on the session's model (opus) — and says the next review's quote",
+          code == 0 and rows[:1] == ["date\trun\ttask\tmodel\ttokens\tminutes\tkind\tchair"] and len(rows) == 2
+          and cells_[:5] == [today, name, "run", "opus", "400000"] and cells_[6:] == ["review", "100000"]
+          and re.fullmatch(r"[0-9]+\.[0-9]", cells_[5])
+          and "council: the next review's quote: about 400k tokens for the agents (could reach 400k), the Chair's "
+          "own work at 25% of the agents', and about " in out and "measured on 1 review on opus" in out,
+          out + err + "\n".join(rows))
+
+    transcript("sPriceTwo", "claude-opus-5-5", 1000)
+    code, run, err, plan = opened("council-review", "sPriceTwo")
+    check("run open review: the next review on the same model is quoted from the history — the agents' 400k and "
+          "the Chair's measured 25% (100k) in a 500k total, its could-reach, the minutes and where it came from",
+          code == 0 and "budget\trun\testimated-tokens\t500000\tthe agents 400k (could reach 400k), measured on 1 "
+          "review on opus, plus the Chair's own share" in plan
+          and "budget\trun\tchair-tokens\t100000\tthe Chair's own share, 25% of the agents'; agents" in plan
+          and "the quote for this review: about 500k tokens — the agents about 400k (could reach 400k) and the "
+          "Chair's own work about 100k (25% of the agents'), on its own line, and about " in err
+          and "measured on 1 review on opus" in err, err + "\n".join(rows_of(plan)))
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    transcript("sPriceSon", "claude-sonnet-4-6", 1000)
+    code, run, err, plan = opened("council-review", "sPriceSon")
+    check("run open review: a session on another model (sonnet) does not reuse opus's figures — the default, said so",
+          code == 0 and "budget\trun\testimated-tokens\t650000\t" in plan
+          and "a default until this project's reviews on sonnet are measured" in err, err + "\n".join(rows_of(plan)))
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    code, run, err, plan = opened("council-plan", "sPriceTwo")
+    check("run open plan: another kind of run is not quoted from the reviews' rows — a plan's own default",
+          code == 0 and "budget\trun\testimated-tokens\t325000\t" in plan, err + "\n".join(rows_of(plan)))
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    write(pace_path, read(pace_path) + "%s\told-build\trun\topus\t1000000\t90.0\timplement\t200000\n" % today)
+    code, run, err, plan = opened("council-implement", "sPriceTwo")
+    check("run open council-implement: a build's plan carries the Chair's measured share (20% of the builders' and "
+          "the pair's tokens) on a chair-tokens row for the Chair to fill in, and says it",
+          code == 0 and "# budget\trun\tchair-tokens\t<20% of the builders' and the pair's tokens>\tthe Chair's own "
+          "share, measured on 1 build on opus: uncomment it and add it to estimated-tokens" in plan
+          and "the Chair's own share of this build: 20% of the builders' and the pair's tokens, measured on 1 build "
+          "on opus" in err, err + plan[:1600])
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
 
 
 @part("build")
@@ -11996,7 +12113,7 @@ def postgame_opens_with_the_pair(tmp):
           "run plan check untouched (D71)",
           code == 0 and pcode == 0 and "plan: valid · squad" in pout and "\tcouncil-postgame\t" in plan
           and "seat\treader\trole\tworker" in plan and "seat\trunner\trole\tworker" in plan
-          and "estimated-tokens\t500000" in plan and "\tmodel\t" not in plan, pout + perr + err + plan[:800])
+          and "estimated-tokens\t455000\tthe agents 350k" in plan and "\tmodel\t" not in plan, pout + perr + err + plan[:800])
     check("run open postgame: the brief is the review's with the post-game block, both roles word for word, the parts "
           "line for the Chair, no build or health block and no {{…}} left (D71)",
           "## This is a post-game: the finished work against the owner's request\n" in brief and len(roles) == 2

@@ -34,7 +34,9 @@ The required run rows are:
 - `assessment/run/risk`, `complexity`, and `uncertainty` (`low`, `medium`, or `high`)
 - `budget/run/agent-cap` and `estimated-tokens`
 - optional `budget/run/chair-tokens`, the Chair's own share of `estimated-tokens` (its reading and
-  judging, which no seat records); agents' tokens are compared with the rest, never with the whole
+  judging, which no seat records); agents' tokens are compared with the rest, never with the whole.
+  `council run open` writes it, and the estimate it is part of, from the project's own runs of that
+  kind (`run-accounting.md`, The quote; D84)
 - optional `budget/run/token-ceiling`, any positive whole number of tokens the owner gave as a
   limit; a cost past it is the owner's to decide before a run opens (Convene, step 6)
 - `verification/run/level` (`self`, `independent`, or `adversarial`)

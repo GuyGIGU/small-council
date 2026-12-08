@@ -35,8 +35,8 @@ redirect to a file and read that.
    `none` where there is nothing.
 6. **The estimate, in plain terms:** one agent reads the whole project against its book and says
    where it drifted and what would bring it back; you check each proposal against the code before
-   the owner sees it. Tokens: the plan's `estimated-tokens` (250k), and 250k more only if an item
-   needs the runner. Time: about 20 minutes. Where the report will be saved.
+   the owner sees it. Tokens: as `council run open` said them, the Chair's share on its own line,
+   and 250k more only if an item needs the runner. Time: about 20 minutes. Where the report will be saved.
 7. **Approval.** `/council-health`, or the owner's word to go ahead, approves it while the config's
    `approve without asking` reaches squad and the estimate is within any token ceiling they gave.
    Otherwise ask, with `council state waiting="<the question>"`; on their yes,

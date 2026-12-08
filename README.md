@@ -191,7 +191,8 @@ On **just me**, all of `.council/` stays local.
   check and the helper-printed receipt lines are new in this release and have not yet run on a real
   project. Reviews are the most-used mode.
 - Builds are expensive: the largest logged build used about 26M tokens across 220 agent runs.
-  Estimates are a starting point you set by hand (`- estimates:` in the config).
+  Each quote comes from this project's own runs of that kind, the main session's own share on a
+  line of its own; until a kind of run is measured, it is a default, said as one.
 - Verifiers run on the same model family as the reviewers and builders; a cross-model check is not
   built.
 - The agent stop sees an Agent or Workflow call, not the agents a Workflow starts inside itself.

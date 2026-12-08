@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from council import clock, git
-from council.commands import cli, event_note, resolve
+from council.commands import cli, event_note, resolve, run_price
 from council.records import config, events, hook_marks, ignores, memory, paths, request, run_files, seat_write, seats
 from council.records import state_write
 from council.records import plan as plan_file
@@ -74,7 +74,7 @@ def main(args: cli.Args, words: list[str]) -> int:
         raise cli.Refusal("a run is already in progress on this working tree (%s) — resume it, close it (council run "
                           "close --run <folder> --status abandoned), or open this one with --alongside and pass --run "
                           "<folder> to every later command%s" % (existing, _theirs(home, top, session)))
-    run = _folder(home, mode, top, session)
+    run, priced = _folder(home, mode, top, session)
     event_note.need(run, "run.opened", "run", mode, "phase=convene",
                     "run opened, but its first event could not be recorded: %s/%s" % (run, events.NAME))
     name, note = run.rsplit("/", 1)[1], memory.size_note(home)
@@ -89,6 +89,8 @@ def main(args: cli.Args, words: list[str]) -> int:
     cli.say(run)
     cli.warn("council: %s: council status --run %s (with a show_widget tool, call its read_me, then pass it "
              "council status --widget --run %s)" % (STATUS_HINT, name, name))
+    if priced:
+        cli.warn("council: " + priced)
     if mode in ASKED:
         cli.warn("council: save the user's request word for word in %s/%s before anything else" % (run, request.ASK))
     return 0
@@ -117,8 +119,9 @@ def _code_root(given: str) -> str:
     return os.path.realpath(folder).replace("\\", "/")
 
 
-def _folder(home: str, mode: str, top: str, session: str) -> str:
-    """<home>/runs/<local time>-<short mode>[-n] with seats/, gates/ and the run's first files."""
+def _folder(home: str, mode: str, top: str, session: str) -> tuple[str, str]:
+    """<home>/runs/<local time>-<short mode>[-n] with seats/, gates/ and the run's first files, its plan priced from
+    the project's history of its kind (D84); the folder and the quote's line ('' for a mode not priced)."""
     short = mode[len("council-"):] if mode.startswith("council-") else mode
     base = "%s/runs/%s-%s" % (home, time.strftime("%Y-%m-%d-%H%M%S"), short)
     run, n = base, 2
@@ -144,14 +147,16 @@ def _folder(home: str, mode: str, top: str, session: str) -> str:
            "deliverable:\nnext: %s\n%s\n" % (mode, clock.now_min(), clock.now_sec(), top, session, head, INIT_NEXT
                                              if init else state_write.COUNCIL_NEXT_AT_OPEN, state_write.DECISIONS))
     name = run.rsplit("/", 1)[1]
-    _fill(template, native / plan_file.NAME, run, RUN=name, MODE=mode, AGENT_CAP=str(config.agent_cap(home)))
+    quote = run_price.quote(home, mode, session)
+    _fill(template, native / plan_file.NAME, run, RUN=name, MODE=mode, AGENT_CAP=str(config.agent_cap(home)),
+          **run_price.plan_values(quote))
     if brief is not None:
         from council.commands import book    # the book's paths, as council book prints them (D52)
         _fill(brief, native / run_files.BRIEF, run, RUN=name, RUN_DIR=run, CODE_ROOT=top, HOME=home, MODE=mode,
               BOOK="\n".join(book.read_first(home)), KNOWN=book.known(home), **brief_lines(mode))
     _write(native / "log.md", "# Run log — %s · opened %s\n" % (mode, clock.now_sec()))
     _write(native / seats.SEATS, "\t".join(seat_write.HEADER) + "\n")
-    return run
+    return run, run_price.said(quote)
 
 
 def brief_lines(mode: str) -> dict[str, str]:

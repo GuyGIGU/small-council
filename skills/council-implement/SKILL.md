@@ -53,7 +53,7 @@ each, and the report speaks in them.
    Name each agent's model: the builders the config's `builder=` (`- models:`; `inherit` is the
    session's model, by name), the pair the session's; builders on Fable: recommend `builder=opus`.
    Tokens: per task `builder=` (`- estimates:`) and its note's could-reach, plus 500k for the
-   pair. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
+   pair, plus the Chair's share `run open` said. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
    change and at the end. No figure, or one measured on another builder model (say so): 500k,
    25 minutes plus the checks per task, said as defaults. About 15 minutes for the pair; a wave
    as one task (section 3); past 90 minutes, in hours. Findings or gaps Light's size: offer Light
@@ -90,7 +90,7 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
 
 1. `council seat task-<n> queued`. It names files changed outside a saved round: log each (one you
    edited is a shortcut: in the log and the report). It refuses while another builder is
-   out in the code root, and a task that is or rests on a standing `NEEDS: fix` stop.
+   out in the code root, and a task that is or rests on a `NEEDS: fix` stop.
 2. Dispatch `small-council:council-builder` (`model` from the plan row) with this and nothing else;
    it runs `council context build task-<n>` for its orders:
    ```
@@ -103,8 +103,8 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
    line, `done note="NEEDS: …"`; a `BLOCKED:` line, `blocked note="…"` (section 4); `UNWRITTEN
    <path>`: save the rest there, then `council patch save <n>`.
 4. Read its line, `council patch show <n>` and the report's `Noticed:` lines, never the diff.
-5. **The checks after the task:** `council gate --all` (a gate already green on this very tree is
-   not run again). A gate green before and red now: a fresh builder on the same seat, its `Start:`
+5. **The checks after the task:** `council gate --all` (a gate green on this very tree is not run
+   again). A gate green before and red now: a fresh builder on the same seat, its `Start:`
    naming the gate and its output; red again, the task is blocked (section 4).
 6. Log the task (the template's three lines), then
    `council state next="task <n+1>: <title>" attempts="T<n> 1/3"`, and tell the owner

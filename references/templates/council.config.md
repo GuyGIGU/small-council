@@ -71,12 +71,13 @@ go on the book's stack page, not here.>
      tasks on the builders' model (kept in .council/build-pace.tsv), noted `(builder measured <date>
      on <model>, could reach <the 80th percentile>)`, keeping the line's other roles and your own
      notes; you may still set it by hand. A build's quote is that figure per task, plus 500k for
-     the two agents that check the whole change. Without it, or when the builders now run on
+     the two agents that check the whole change, plus the Chair's own share. Without it, or when the builders now run on
      another model than the note's, each builder is quoted at 500k:
      a default until this project's own builds are measured. verifier= prices
      a post-game's checker (else `- estimate per worker:`, else 80k). review=, plan= and converge=
-     are still read without complaint and price nothing: a review, a plan and a health pass have
-     fixed figures, and a build has no converge verifier.
+     are still read without complaint and price nothing: a review, a plan, a research run, a health
+     pass and a post-game are quoted from this project's own runs of that kind, kept in the same
+     file, the Chair's share on its own line (D84), and a build has no converge verifier.
      "checks take": `- checks take: <n> min (measured <YYYY-MM-DD>)` — how long the project's checks
      took a review's runner; `council gates timed <n>` writes it, and a review's estimate uses it.
      Missing means not measured yet.

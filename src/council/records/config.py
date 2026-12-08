@@ -22,7 +22,7 @@ AGENT_CAP = 10
 SPACE = "[ \t\n\r\f\v]"  # sed's [[:space:]]
 MAX_PER_WORKER = 1000000
 # The roles `- estimates:` may name. The Chair still prices two: builder (a build's builder; 500k without it) and
-# verifier (a post-game's checker). review, plan and converge are read without complaint and price nothing (D56, D60).
+# verifier. review, plan and converge are read without complaint and price nothing: runs are priced from history (D84).
 ESTIMATE_ROLES = ("review", "plan", "builder", "verifier", "converge")
 BOM = "﻿"
 

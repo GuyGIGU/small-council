@@ -142,7 +142,7 @@ def record(run: Path, home: str) -> str:
     ran = [row.model for row in new]
     model = max(reversed(ran), key=ran.count)                # the model most of its tasks ran on
     try:
-        pooled = [row for row in pace_file.add(home, new) if row.model == model]
+        pooled = pace_file.pooled(pace_file.add(home, new), pace_file.BUILDER, model)
         said = _write(home, pooled, model, date)
     except OSError:
         cli.warn("council: this build's measured figures were not written: %s or %s can't be written"

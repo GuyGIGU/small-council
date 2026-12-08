@@ -1,7 +1,8 @@
 # Small Council run plan v1, as a review opens it (D48). Keep exactly five tab-separated columns.
 # Fixed: the reader and the runner, and the main session's own check of each serious finding (D49).
-# Change estimated-tokens to your estimate and say why. A finding on a protected subject: add the
-# verifier's rows below, add its tokens, and set verification to independent.
+# estimated-tokens is this project's measured figure for a review, or its default, with the Chair's
+# share in it and on its own row (D84); change it only with the reason. A finding on a protected
+# subject: add the verifier's rows below, add its tokens, and set verification to independent.
 kind	id	field	value	reason
 schema	plan	version	1	versioned run-plan contract
 run	run	id	{{RUN}}	bind this plan to its run folder
@@ -11,7 +12,8 @@ assessment	run	risk	medium	a review changes nothing, but what it misses ships
 assessment	run	complexity	medium	two agents on one change at once
 assessment	run	uncertainty	medium	what the change really does is what the review finds out
 budget	run	agent-cap	{{AGENT_CAP}}	project cap from council.config.md, default 10
-budget	run	estimated-tokens	500000	the pair measured on two real changes (about 470k each), plus the main session's check
+budget	run	estimated-tokens	{{ESTIMATE}}	{{ESTIMATE_WHY}}
+{{CHAIR_ROW}}
 verification	run	level	self	the main session checks each serious finding against the code itself (D49)
 seat	chair	disposition	selected	the main session briefs, checks the findings and writes the review
 seat	chair	role	chair	the one head

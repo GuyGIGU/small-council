@@ -41,13 +41,14 @@ def audit(run: Path) -> None:
         cli.say(line)
 
 
-def chair(run: Path) -> None:
+def chair(run: Path) -> int | None:
     """The Chair's own tokens from the session transcript, and beside them the method its mode loads (its one page),
-    as a run.chair_usage event and one line; else nothing."""
+    as a run.chair_usage event and one line; else nothing. The figure when it is whole (no session went unread), which
+    a complete close adds to the project's history (D84); else None."""
     code, out, _ = script.captured("chair_usage", ["--run", run.as_posix()])
     said = re.fullmatch("tokens=([0-9]+);calls=([0-9]+);basis=(complete|partial)", out.rstrip("\n"))
     if code or not said:
-        return
+        return None
     tokens, calls, basis = said.groups()
     mode = resolve.field(run, "mode")
     method = stages.method_bytes(mode)
@@ -56,9 +57,10 @@ def chair(run: Path) -> None:
                       "calls=%s;basis=%s;method_bytes=%d" % (calls, basis, method))
     except events.EventError as failure:
         cli.warn("council: %s" % failure)
-        return
+        return None
     loaded = "%s's one page" % mode                      # every mode's method is its page (D47, D76)
     cli.say("the Chair's own work: %s%s tokens over %s model call%s (its context's growth, from the session "
             "transcript; not in the agents' figures) · method load: %s bytes (%s)"
             % ("at least " * (basis == "partial"), usage.token_text(int(tokens)), calls, "s" * (calls != "1"),
                format(method, ","), loaded))
+    return int(tokens) if basis == "complete" else None

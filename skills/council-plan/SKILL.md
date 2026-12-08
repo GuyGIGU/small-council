@@ -56,7 +56,7 @@ and plan from its answer.
 4. **The estimate, in plain terms:** one agent reads the project's book and the code under the
    request and says where the work fits, what is broken under it and where there is a real choice
    (two, working apart, when a choice is hard to undo); you check what it says against the code
-   before the owner sees it. Tokens: the plan's `estimated-tokens`. Time: about 10 minutes.
+   before the owner sees it. Tokens and time: what `council run open` said (else about 10 minutes).
 5. **Approval.** `/council-plan`, or the owner's word to go ahead, approves it while the config's
    `approve without asking` reaches squad and the estimate is within any token ceiling they gave.
    Otherwise show the lines and the estimate and ask, with `council state waiting="<the question>"`;

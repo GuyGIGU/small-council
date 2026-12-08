@@ -49,8 +49,9 @@ redirect to a file and read that.
    `council state decision=` entry word for word. Write `none` where there is nothing.
 7. **The estimate**, said in plain terms: two agents review the change at once, one reading it
    against what it claims, one running the project's checks on the old and the new version; you
-   check every serious finding against the code before the owner sees it. Tokens: the plan's
-   `estimated-tokens` (500k; change it only with the reason in the plan). Time: the first findings
+   check every serious finding against the code before the owner sees it. Tokens: as `council run
+   open` said them, the Chair's own share on its own line (the plan's `estimated-tokens`; change it
+   only with the reason in the plan). Time: the first findings
    in about 8 minutes; the whole review in the config's `- checks take:` minutes plus about 8
    (no such line: about 20 minutes, and say the checks' time is not measured yet). Where the
    review will be saved.

@@ -40,11 +40,11 @@ no run of its own.
      migration): the second designer from the start (council-plan, section 2, step 3).
    - **Anything else:** the designer alone; a hard-to-undo fork it finds gets the second
      (council-plan, section 3, step 4).
-3. **The cost first, for the whole loop**, in plain terms, before any agent starts: the design (the
-   plan's `estimated-tokens`, about 10 minutes; Small: by you, no agent) and the build
+3. **The cost first, for the whole loop**, in plain terms, before any agent starts: the design (as
+   `council run open` says it; Small: by you, no agent) and the build
    (council-implement, section 1, step 6: one builder per task, with one task per behaviour line as
    the guess until the design is in, plus 500k for the pair, or 250k for the runner alone in Small,
-   the minutes, and each agent's model). The branch is asked once, before the build (section 3).
+   the Chair's share, the minutes, and each agent's model). The branch is asked once, before the build (section 3).
 4. **Approval, once** (D9 as it stands). `/council`, or the owner's word to go ahead, approves the
    whole loop while the config's `approve without asking` reaches squad and the estimate is within
    any token ceiling they gave. Otherwise ask, with `council state waiting="<the question>"`; on

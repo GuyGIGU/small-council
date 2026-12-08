@@ -84,6 +84,18 @@ All notable changes to this project are documented here. The format is based on
   (could reach 340k) and 22 minutes a task on opus, from 16 tasks". One small build no longer
   overwrites the figure of a big one. Nothing is written when nothing was measured, for a build that
   fixes review findings, or when a build is paused or stopped.
+- Honest prices for every kind of run, the main session's share included (D84). When a review, a
+  plan, a research run, a health pass, a post-game or a build closes complete, the helper keeps
+  what its agents used, how long it took and what the main session itself used, in the same
+  `.council/build-pace.tsv` (the last 20 of each kind per model). The next run of that kind is quoted
+  from them: the agents' middle figure and what they could reach, plus the main session's own share
+  on a line of its own and in the total (its measured share, or 30% of the agents' until measured),
+  and the minutes once measured. Figures measured on another model are not used. Until a kind has
+  been measured its quote is a default, said as one: a review 500k, a plan 250k, a research run
+  400k, a health pass 250k and a post-game 350k for the agents, plus 30% for the main session (these
+  quotes used to be fixed and ran 1.5 to 3 times too high, while the main session's own work, up to
+  a third more, was never in them). A build's quote adds the main session's share too. Nothing is
+  kept for a run paused or stopped, or for a build that fixes review findings.
 - How long, and how far along (D81). During a build `council status` now prints a "Build:" line,
   "task 3 of 14 done · about 5.5 hours left", even with notifications off, and the main session
   tells you that line after each task; `council status --line` ends with it too. A task waiting on
