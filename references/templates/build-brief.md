@@ -13,9 +13,10 @@ seat reads the builders' reports, the build log or `patches/`: judge the change 
 behaviour line the change does not meet, or meets only by a workaround (a retry, a skipped case, a
 loosened check, a special case for the test), is a P1.
 
-The plan is not the whole record: the owner's own words are (ask.md), split into the numbered
-parts below, each quoting them word for word. A part the change does not do is missing however
-well the plan's lines are met.
+The plan is not the whole record: the owner's own words are (their request, the file under
+`.council/asks/` that the run's `ask=` names, and any new words in the run's ask.md), split into
+the numbered parts below, each quoting them word for word. A part the change does not do is
+missing however well the plan's lines are met.
 
 Parts: <the request's numbered parts, one line each: `<#> · "<its quote, word for word>"`, or `none — fix mode: the findings are the record`>
 

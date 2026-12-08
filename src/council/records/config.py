@@ -2,8 +2,8 @@
 default, and one rule for the headings the helper looks for (cells.heading).
 
 A setting's line is the first `- key: value` (or `* key: value`) line anywhere in the file. Its key matches whatever
-its capitals and spacing; its value loses the carriage return, an HTML comment, a trailing `# note` and a trailing
-`(note)`, and is compared lower-cased. A value a setting can't read is never silently its default: the setting's
+its capitals and spacing; its value loses the carriage return, an HTML comment, a trailing `# note` and the `(note)`s
+it ends with, and is compared lower-cased. A value a setting can't read is never silently its default: the setting's
 reader says once on stderr which line it read and what it used instead (unread), and `council doctor` reports the
 line as an error with the values allowed (problems).
 """
@@ -80,7 +80,7 @@ def pref_of(text: str, number: int = 0) -> Pref | None:
         return None
     said = re.sub(r"<!--.*\Z", "", found.group(2).replace("\r", ""), flags=re.S)
     said = re.sub(r"(\A|[ \t])#.*\Z", "", said, flags=re.S)
-    said = re.sub(r"[ \t]+", " ", re.sub(r"[ \t]*\([^()]*\)[ \t]*\Z", "", said)).strip(" ")
+    said = re.sub(r"[ \t]+", " ", re.sub(r"(?:[ \t]*\([^()]*\))+[ \t]*\Z", "", said)).strip(" ")
     return Pref(bytewise.lower(re.sub(r"[ \t]+", " ", found.group(1))), said, bytewise.lower(said), number)
 
 
@@ -304,11 +304,16 @@ def checks_take(home: str | Path | None, key: str = CHECKS_TAKE) -> int | None:
 
 
 def checks_measured(home: str | Path | None, key: str = CHECKS_TAKE) -> str:
-    """The date in the `- checks take:` (or key's) line's `(measured <date>)` note, as written; '' with none."""
-    found = pref(home, key)
-    lines = _lines(home)
-    said = re.search(r"\(measured[ \t]+([^()]*?)[ \t]*\)", lines[found.line - 1]) if found else None
+    """What the `- checks take:` (or key's) line's `(measured <…>)` or `(builder measured <…>)` note says, as written:
+    its date, and for a build's figures the model and the could-reach figure (D81); '' with none."""
+    said = re.search(r"\((?:builder[ \t]+)?measured[ \t]+([^()]*?)[ \t]*\)", written(home, key))
     return said.group(1) if said else ""
+
+
+def written(home: str | Path | None, key: str) -> str:
+    """A setting's line after its colon, as written: its notes and comments kept; '' with none."""
+    found = pref(home, key, empty=True)
+    return _lines(home)[found.line - 1].split(":", 1)[1] if found else ""
 
 
 HARD_RULES = "## Hard rules"

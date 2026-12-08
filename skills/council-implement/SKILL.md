@@ -26,7 +26,7 @@ redirect to a file and read that.
 - **A post-game**, `<home>/postgames/<date>-<slug>.md`: its `### Next tasks` as they stand.
 
 **The behaviour lines** are each task's Done when, word for word (fix mode: each finding's
-consequence, as "<it> no longer happens"). The report, the pair's brief and the proof all use them.
+consequence, as "<it> no longer happens"). The report, the brief and the proof use them.
 **The parts** (none in fix mode) are the owner's request in numbered quotes (D80): the pair checks
 each, and the report speaks in them.
 
@@ -46,24 +46,25 @@ each, and the report speaks in them.
    `(no new words)`.
 5. The log: `<home>/logs/<YYYY-MM-DD>-<slug>.md`, its header from
    `${CLAUDE_PLUGIN_ROOT}/references/templates/build-log.md`, `Run: <run folder name>` in it, and
-   the parts in its `## Your request` table, as the template says.
+   the parts in its `## Your request` table, checked against the plan, as the template says.
 6. **The estimate, in plain terms:** the tasks in order; one builder each, then two agents check
-   the whole change (one reading it against your request, the plan and the book, one running the
-   old and the new version and breaking each behaviour on purpose to show its test catches it).
+   the whole change (one reads it against your request, the plan and the book; one runs both
+   versions, breaking each behaviour on purpose to show its test catches it).
    Name each agent's model: the builders the config's `builder=` (`- models:`; `inherit` is the
    session's model, by name), the pair the session's; builders on Fable: recommend `builder=opus`.
-   Tokens: per task the config's `builder=` figure (`- estimates:`), or 500k without one (say it
-   is a default until this project's builds are measured), plus 500k for the pair. Time: per task
-   `- tasks take:` (else 25 minutes, a default until measured); `- checks take:` before the first
-   change, after each task and at the end (else: not measured yet); about 15 minutes for the pair;
-   past 90 minutes, in hours. And: *"One commit per task on <branch>, so each task can be taken
-   back on its own?"* Never on the default branch without a yes; never a push unless asked.
+   Tokens: per task `builder=` (`- estimates:`) and its note's could-reach, plus 500k for the
+   pair. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
+   change and at the end. No figure, or one measured on another builder model (say so): 500k,
+   25 minutes plus the checks per task, said as defaults. About 15 minutes for the pair; past 90
+   minutes, in hours. Then each part Not in this plan, and: *"One commit per task on <branch>, so
+   each task can be taken back on its own?"* Never on the default branch without a yes; never a
+   push unless asked.
 7. **Approval.** `/council-implement`, or the owner's word to go ahead, approves it while the
-   config's `approve without asking` reaches squad and the estimate is within any token ceiling
-   they gave. Otherwise ask, with `council state waiting="<the question>"`; on their yes,
-   `council state decision="<their words>"`. Inside the approved scope you decide what is unclear
-   yourself and log it as a `Ruling:`; stop only for something destructive, a push, a public
-   contract, or scope or cost past the approval.
+   config's `approve without asking` reaches squad, the estimate is within any token ceiling they
+   gave and no part is Not in this plan. Otherwise ask, with `council state waiting="<the
+   question>"`; on their yes, `council state decision="<their words>"`. Inside the approved scope
+   you decide what is unclear yourself and log it as a `Ruling:`; stop only for something
+   destructive, a push, a public contract, or scope or cost past the approval.
 
 ## 2. Prepare — before the first change
 
@@ -87,7 +88,7 @@ each, and the report speaks in them.
 For each task, in order:
 
 1. `council seat task-<n> queued`. It names files changed outside a saved round: log each (one you
-   edited is a shortcut, and goes in the log and the report). It refuses while another builder is
+   edited is a shortcut: in the log and the report). It refuses while another builder is
    out, and a task that is or rests on a standing `NEEDS: fix` stop.
 2. Dispatch `small-council:council-builder` (`model` from the plan row) with this and nothing else;
    its orders come from `council context build task-<n>`, which it runs itself:
@@ -106,7 +107,7 @@ For each task, in order:
    naming the gate and its output; red again, the task is blocked (section 4).
 6. Log the task (the template's three lines), then
    `council state next="task <n+1>: <title>" attempts="T<n> 1/3"`, and tell the owner
-   `council status --line`'s line (tasks done, time left). Commits on: commit only a task whose
+   `council status`'s Build line (tasks done, time left). Commits on: commit only a task whose
    mandatory gates pass. Resume after a compaction from `council tree`.
 
 ## 4. Stops
@@ -156,8 +157,8 @@ For each task, in order:
    (`# Self-check — <run>`, then `| # | Item | Verdict | Evidence |`: CONFIRMED, REFUTED, UNCERTAIN
    or MISCITED). The runner's `checks:` line: `council gates timed <minutes>`. Its `proved:` lines:
    a behaviour line red when broken is shown; STAYED GREEN or no test is a confirmed item. So is a
-   part below MET that a task's Serves quotes (lost in building); one no task serves goes to Your
-   decisions, never built without the owner (lost in planning).
+   part below MET a task covers, by the log's rule (lost in building); one no task covers goes to
+   Your decisions, never built without the owner (lost in planning).
 5. A finding on a protected subject (authorization, data loss, injection, secrets, concurrency or
    ordering, public contracts) also gets a blind `small-council:council-verifier`: uncomment the
    plan's `verify-1` rows, set verification to `independent`, `council run plan check`, dispatch it
@@ -165,15 +166,15 @@ For each task, in order:
 6. **One fix round** (D11): each confirmed item the change introduced or a part it missed, as one
    round on the task whose files it touches (a fresh builder, `Start:` naming the seat file and the
    item; queue the seat again first). Then `council gate --all --at verify`. The pair does not run
-   again: the gates prove the fix round, and another check needs the owner's go. What is still
+   again: the gates prove the fix round; another check needs the owner's go. What is still
    wrong goes in the report. That is the finish line: nothing more is hunted inside this build.
 
 ## 6. Deliver — the report
 
 1. `council state phase=deliver`, then `council check`: copy its Checked by machine, Your
    decisions and Not proved lines; fix or report broken proof. Read
-   `${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md` now: the report's rules, the pictures,
-   and what follows the report.
+   `${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md` now: the report's rules, its pictures
+   and what follows it.
 2. `council ask save`. The design page (section 7, step 1). Finish the log:
    `## Shortcuts and concessions` (every shortcut, or `none`), the verdicts in `## Your request`
    and `## Converge` (the template's tables), Ready for review (every file changed). Then
@@ -183,7 +184,7 @@ For each task, in order:
    build-receipt.md's Pictures says; none possible: Not proved says so.
 5. **The report in chat**, the same shape every time, in the owner's terms; no code, no ids:
    - **Works now** — each part, *You asked "…" → built*, and how it was shown (the runner's run,
-     the test that went red when the behaviour was broken, the pictures).
+     the test that went red with the behaviour broken, the pictures).
    - **Does not work** — each part *→ partly* or *→ not*, and anything else wrong: what the owner
      would notice. `nothing` is an answer.
    - **Your decisions** — each: what happens if nothing is done, the recommendation, whether it

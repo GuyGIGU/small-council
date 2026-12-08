@@ -50,6 +50,8 @@ def text(status: Status) -> str:
     else:
         lines.append("Needs you: nothing right now.")
     lines.append("Seats: {} · Checks: {}".format(status["progress"]["seats"], status["progress"]["checks"]))
+    if build_said(status):
+        lines.append("Build: " + build_said(status))
     if status["latest_check"]:
         c = status["latest_check"]
         lines.append("Latest check: {} {} at {}".format(c["name"], c["result"], c["clock"]))
@@ -71,6 +73,14 @@ def text(status: Status) -> str:
     return "\n".join(lines)
 
 
+def build_said(status: Status) -> str:
+    """A build's progress and the time left (D81): 'task 2 of 5 done · about 1.5 hours left'; '' for any other run.
+    Plain `council status` says it as its Build line whatever the notifications setting; --line ends with it."""
+    build = status["progress"].get("build")
+    return "task {} of {} done · about {} left".format(build["done"], build["total"], duration(build["minutes"])) \
+        if build else ""
+
+
 def notification_line(status: Status) -> str:
     """A short plain line for one owner notification, not a progress report."""
     run, state = status["run"], status["state"]
@@ -85,9 +95,8 @@ def notification_line(status: Status) -> str:
     line = "{} council: {}".format(run["project"] or "Project", message)
     line = re.sub(r"\s+", " ", clean(line))
     line = re.sub(r"[`*_#\[\]<>]", "", line).strip()
-    build = status["progress"].get("build")
-    more = " · task {} of {} done · about {} left".format(build["done"], build["total"], duration(build["minutes"])) \
-        if build else ""                            # a build's progress and the time left (D81), never cut off
+    build = build_said(status)
+    more = " · " + build if build else ""           # a build's progress and the time left (D81), never cut off
     room = 200 - len(more)
     return (line if len(line) < room else line[:room - 4].rstrip() + "...") + more
 

@@ -249,13 +249,33 @@ check("build (D80): no post-game question at the end of a build, no log line rec
       and "A build offers no post-game (D80)" in receipt_flat and "post-game question" not in skill["council"]
       and "work built outside the council, or when the owner asks" in flat(skill["council-postgame"]))
 check("build quote (D81): names each agent's model (inherit said as the session's model, Fable builders with "
-      "builder=opus recommended), prices time from `- tasks take:` with 25 minutes as a default until measured, and "
-      "tells the owner the status line after each task; the loop's question names the builders' model",
+      "builder=opus recommended), prices each task at the measured figure and what a task could reach, its time from "
+      "`- tasks take:` with the checks once before and once at the end; with no figure, or one measured on another "
+      "builder model (said so), 500k and 25 minutes plus the checks per task, as defaults; and tells the owner the "
+      "plain status's Build line after each task, which notifications off does not silence; the loop's question names "
+      "the builders' model",
       "Name each agent's model" in impl_flat and "`inherit` is the session's model, by name" in impl_flat
-      and "recommend `builder=opus`" in impl_flat and "`- tasks take:` (else 25 minutes, a default until measured)"
-      in impl_flat and "past 90 minutes, in hours" in impl_flat and "`council status --line`'s line" in impl_flat
-      and "the builders on <model>" in flat(skill["council"])
+      and "recommend `builder=opus`" in impl_flat and "its note's could-reach" in impl_flat
+      and "`- tasks take:` (its checks inside), `- checks take:` before the first change and at the end" in impl_flat
+      and "No figure, or one measured on another builder model (say so): 500k, 25 minutes plus the checks per task, "
+      "said as defaults" in impl_flat
+      and "past 90 minutes, in hours" in impl_flat and "`council status`'s Build line" in impl_flat
+      and "--line" not in impl_flat and "the builders on <model>" in flat(skill["council"])
       and "- tasks take:" in read("references", "templates", "council.config.md"))
+check("build (D80, extended 2026-12-08): the parts are checked against the plan before the build — a part is covered "
+      "by a task's Serves line or its Done when's `part <#>` quote (a post-game's next tasks), a part no task covers or "
+      "one a later decision dropped goes in the approval question as Not in this plan, always asked; the parts are "
+      "split once and only their verdicts change; the loop's one question carries them too",
+      "split once, here, and never split again: from then on only their verdicts change" in log_flat
+      and "a task's Serves line quotes it, or its Done when's `part <#>: \"<quote>\"` names it" in log_flat
+      and "*Not in this plan: <#> \"<quote>\" — add a task, or leave it out?*" in log_flat
+      and "a part no task covers or" not in log_flat and "dropped or changed" in log_flat
+      and "checked against the plan, as the template says" in impl_flat
+      and "Then each part Not in this plan" in impl_flat and "no part is Not in this plan" in impl_flat
+      and "a task covers, by the log's rule (lost in building)" in impl_flat
+      and "each part of the request no task covers (council-implement, section 1, step 5)" in flat(skill["council"])
+      and "left out, your decision" in receipt_flat
+      and "the file under `.council/asks/` that the run's `ask=` names" in flat(build_block))
 resume_doc = read("references", "run", "resume.md")
 check("resume.md: resuming a run records this session as its driver (council run resume), and a run from before 2.0 "
       "is closed paused and started again, its record still readable (D77)",
@@ -621,8 +641,9 @@ check("estimates (#44): a build's builder is quoted at the config's builder= fig
       "a default until the project's builds are measured: the build page owns the figure, and the build's plan "
       "template and the config template agree with it; the config template prices no review, plan or converge "
       "verifier from the line, and says those words are still read",
-      "the config's `builder=` figure (`- estimates:`), or 500k without one" in flat(skill["council-implement"]) and
-      "a default until this project's builds are measured" in flat(skill["council-implement"]) and
+      "per task `builder=` (`- estimates:`)" in flat(skill["council-implement"]) and
+      "No figure, or one measured on another builder model (say so): 500k" in flat(skill["council-implement"]) and
+      "said as defaults" in flat(skill["council-implement"]) and
       "builder= figure (500000 without one" in impl_plan_template and
       "each builder is quoted at 500k: a default until this project's own builds are measured" in flat(cfg_template) and
       "review=, plan= and converge= are still read without complaint and price nothing" in flat(cfg_template) and

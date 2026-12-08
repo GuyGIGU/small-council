@@ -22,27 +22,40 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 - A build checks what you asked for, not only its plan (D80). Before it starts, your request is split
-  into numbered parts, each in your exact words, kept in the build log's new "Your request" table.
-  The two agents that check the finished build say of each part whether it was built, partly built
-  or not, and the main session checks each answer itself. A part the plan meant to cover but the
-  build missed is fixed in the build's one fix round, without asking; a part no plan task covered
-  is never built without you, and comes to you as a decision. The report's "Works now" and "Does
-  not work" speak in your parts: *You asked "…" → built / partly / not*.
+  into numbered parts, each in your exact words, kept in the build log's new "Your request" table;
+  they are split once and never again. Each part is then checked against the plan before anything is
+  built: a part no task covers, or one a later decision of yours dropped or changed, is put to you in
+  the build's question ("Not in this plan: … — add a task, or leave it out?"), even when builds are
+  approved without asking. The two agents that check the finished build say of each part whether it
+  was built, partly built or not, and the main session checks each answer itself. A part a task
+  covers (its Serves line, or a post-game task's Done when) that the build missed is fixed in the
+  build's one fix round, without asking; a part no task covered is never built without you, and
+  comes to you as a decision. The report's "Works now" and "Does not work" speak in your parts:
+  *You asked "…" → built / partly / not*.
 - Honest prices, measured on your own builds (D81). When a build closes complete, the helper
-  measures what each task's builders used and how long each task took, and writes the middle
-  figures into your config: `builder=` on the `- estimates:` line (your other figures kept) and a
-  new `- tasks take: <n> min` line. The close says it in one line, e.g. "the next build's quote uses
-  about 240k tokens and 22 minutes a task, measured on this build". Nothing is written when nothing
-  was measured, or when a build is paused or stopped.
-- How long, and how far along (D81). `council status --line` now adds, during a build, "task 3 of 14
-  done · about 5.5 hours left", and the main session tells you that line after each task.
+  measures what each task's builders used, how long each task took and which model built it, and
+  keeps them in `.council/build-pace.tsv` (the last 20 tasks per model). Your config then gets that
+  model's pooled figures: the middle one as `builder=` on the `- estimates:` line (your other figures
+  and notes kept) and a new `- tasks take: <n> min` line, each noted with the model and what a task
+  could reach. The close says it in one line, e.g. "the next build's quote uses about 255k tokens
+  (could reach 340k) and 22 minutes a task on opus, from 16 tasks". One small build no longer
+  overwrites the figure of a big one. Nothing is written when nothing was measured, for a build that
+  fixes review findings, or when a build is paused or stopped.
+- How long, and how far along (D81). During a build `council status` now prints a "Build:" line,
+  "task 3 of 14 done · about 5.5 hours left", even with notifications off, and the main session
+  tells you that line after each task; `council status --line` ends with it too. A task waiting on
+  your answer is not counted as done; a blocked one is counted as finished.
 
 ### Changed
 - A build's quote names the model each agent runs on — the builders on your config's `builder=`
   model, said by name when it is the session's own — and recommends `builder=opus` when the
-  builders would run on Fable. Its time is per task (your measured minutes, or 25 a task until a
-  build is measured), plus the checks and about 15 minutes for the final check, said in hours past
-  90 minutes. `/council`'s one question before the build names the builders' model too.
+  builders would run on Fable. Its time is per task (your measured minutes, which already hold each
+  builder's own checks, so the checks are counted once before and once at the end; or 25 a task plus
+  the checks until a build is measured), and about 15 minutes for the final check, said in hours
+  past 90 minutes. Figures measured on another model than your builders' now are said so, and the
+  defaults used. `/council`'s one question before the build names the builders' model and any part
+  of your request the plan leaves out.
+- A config line may end with more than one `(note)`; all of them are read as notes.
 - The build report's picture step and its rules now live in `references/run/build-receipt.md`,
   read before the report is written; `council gates timed` and a build's close write the config
   through one writer (`config.put`).

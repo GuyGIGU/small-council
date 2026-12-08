@@ -65,19 +65,19 @@ approval are this page's, given at step 1), and in Small its section 3 (no desig
 Follow council-implement, sections 1 to 4, on the plan just written. These differ:
 
 - **One question, always, before the build run opens**, even within what step 1 approved and with
-  no forks: the behaviour lines to be built, as restated, one per line; the branch; the estimate
-  (council-implement, section 1, step 6, now exact: the plan's tasks, its model advice too).
-  *"Build these, on <branch>? About <n> tokens and <time>, the builders on <model>."* One
-  question, one turn; it is that step's branch question, never a second one. Never the default
-  branch without a yes.
+  no forks: the behaviour lines to be built, as restated, one per line; each part of the request
+  no task covers (council-implement, section 1, step 5); the branch; the estimate (its step 6, now
+  exact: the plan's tasks, its model advice too). *"Build these, on <branch>? About <n> tokens
+  and <time>, the builders on <model>."* One question, one turn; it is that step's branch
+  question, never a second one. Never the default branch without a yes.
 - Section 1, step 4: `council run open council-implement`, then
   `council state input=<the plan's path> ask=<its "Your request" file>`; `<run>/ask.md` has
   `source: from <the plan's path> (/council)`, `continues: <.council/asks/<file>.md>` and
   `(no new words)`, unless the owner added some.
 - Section 1, steps 6 and 7: the answer to that question is the build's approval; once the run is
   open, `council state decision="<their words>"`.
-- Everything else as written: the restore point and the checks before the first change, one
-  fresh builder per task with the checks after each, and the stops, the bug-first rule among them.
+- Everything else as written: the restore point, the checks, one fresh builder per task, and the
+  stops, the bug-first rule among them.
 
 ## 4. Prove — the reader and the runner
 

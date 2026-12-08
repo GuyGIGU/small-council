@@ -54,9 +54,12 @@ go on the book's stack page, not here.>
      machine (git's own exclude list ignores it, and CLAUDE.md gets no note), so teammates never meet
      the council. `council sharing just-me` / `council sharing team` switches it; missing means team.
      "estimates": `- estimates: builder=450k` — the tokens one builder costs in this project. A
-     build's close writes builder= itself, the middle figure of its own tasks (D81), keeping the
-     line's other roles; you may still set it by hand. A build's quote is that figure per task, plus
-     500k for the two agents that check the whole change. Without it each builder is quoted at 500k:
+     build's close writes builder= itself (D81): the middle figure of the project's last 20 measured
+     tasks on the builders' model (kept in .council/build-pace.tsv), noted `(builder measured <date>
+     on <model>, could reach <the 80th percentile>)`, keeping the line's other roles and your own
+     notes; you may still set it by hand. A build's quote is that figure per task, plus 500k for
+     the two agents that check the whole change. Without it, or when the builders now run on
+     another model than the note's, each builder is quoted at 500k:
      a default until this project's own builds are measured. verifier= prices
      a post-game's checker (else `- estimate per worker:`, else 80k). review=, plan= and converge=
      are still read without complaint and price nothing: a review, a plan and a health pass have
@@ -64,10 +67,11 @@ go on the book's stack page, not here.>
      "checks take": `- checks take: <n> min (measured <YYYY-MM-DD>)` — how long the project's checks
      took a review's runner; `council gates timed <n>` writes it, and a review's estimate uses it.
      Missing means not measured yet.
-     "tasks take": `- tasks take: <n> min (measured <YYYY-MM-DD>)` — how long one build task takes
-     in this project, its builder's start to its finish, the middle figure of the last build's
-     tasks; a build's close writes it (D81), and a build's quote and `council status --line` use
-     it. Missing means 25 minutes, a default until measured. -->
+     "tasks take": `- tasks take: <n> min (measured <YYYY-MM-DD> on <model>, could reach <n>)` — how
+     long one build task takes in this project, its builder's start to its finish (its own checks
+     inside), the middle figure of the same pooled tasks; a build's close writes it (D81), and a
+     build's quote and `council status` use it. Missing, or measured on another model, means 25
+     minutes, a default until measured. -->
 
 ## Gates
 | Gate | Command | Run at | Mandatory | Checked | Probe | Needs | Side effects |

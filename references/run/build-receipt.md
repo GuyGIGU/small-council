@@ -9,9 +9,11 @@ eight-line receipt this file used to hold (D58); its rules stand where the repor
 
 - Works now and Does not work speak in the parts of the owner's request (D80; the log's
   `## Your request`): *You asked "<quote>" → built*, and how it was shown, under Works now; *→
-  partly* and *→ not* under Does not work, each with what the owner would notice. A part lost in
-  planning (no task covered it) is also one of Your decisions: building it is a follow-up on the
-  owner's word. Fix mode has no parts: each behaviour line and how it was shown.
+  partly* and *→ not* under Does not work, each with what the owner would notice. A part the owner
+  left out before the build (the log's Not in this plan) is *→ left out, your decision* under Does
+  not work, and not asked again. A part lost in planning (no task covered it, and the owner was not
+  asked) is also one of Your decisions: building it is a follow-up on the owner's word. Fix mode
+  has no parts: each behaviour line and how it was shown.
 - A task that is partly met or blocked is never counted as working: it goes under Does not work,
   with what the owner would notice. A task stopped by the repair limit is blocked.
 - A red mandatory gate or a known regression is never hidden behind a clean Works now.

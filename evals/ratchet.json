@@ -140,9 +140,9 @@
    "longest_name": "_add"
   },
   "src/council/commands/build_pace.py": {
-   "lines": 92,
-   "longest": 22,
-   "longest_name": "record"
+   "lines": 149,
+   "longest": 20,
+   "longest_name": "with_builder"
   },
   "src/council/commands/build_seat.py": {
    "lines": 244,
@@ -650,7 +650,7 @@
    "longest_name": "undelivered"
   },
   "src/council/records/config.py": {
-   "lines": 492,
+   "lines": 497,
    "longest": 26,
    "longest_name": "with_pref"
   },
@@ -738,6 +738,11 @@
    "lines": 104,
    "longest": 20,
    "longest_name": "_windows"
+  },
+  "src/council/records/pace_file.py": {
+   "lines": 75,
+   "longest": 18,
+   "longest_name": "add"
   },
   "src/council/records/patches.py": {
    "lines": 83,
@@ -890,8 +895,8 @@
    "longest_name": "interpret"
   },
   "src/council/views/status_card.py": {
-   "lines": 279,
-   "longest": 47,
+   "lines": 288,
+   "longest": 49,
    "longest_name": "text"
   },
   "src/council/views/status_closing.py": {
@@ -905,8 +910,8 @@
    "longest_name": "seat_name"
   },
   "src/council/views/status_pace.py": {
-   "lines": 33,
-   "longest": 13,
+   "lines": 51,
+   "longest": 17,
    "longest_name": "left"
   },
   "src/council/views/status_usage.py": {
