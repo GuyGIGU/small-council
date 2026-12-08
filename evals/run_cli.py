@@ -514,6 +514,47 @@ def home_files(repo):
     return found
 
 
+PARALLEL_GATES = ("| Gate | Command | Run at | Mandatory | Checked | Probe | Side effects | Needs |\n"
+                  "|---|---|---|---|---|---|---|---|\n| unit | `true` | grounding, verify | yes | ok | `true` | none | - |\n")
+
+
+def parallel_build(tmp, name, builders="", plan_tasks=None):
+    """A build run on a committed repo whose plan's tasks build apart or together (D82): (repo, run). The default
+    tasks: 1 a.py; 2 b.py; 3 a.py, after 1; 4 the folder game/tests; 5 game/tests/x.py; 6 'one scenario'."""
+    repo = new_repo(tmp, name)
+    for path in ("a.py", "b.py", "game/tests/x.py"):
+        write(os.path.join(repo, path), "first = 1\nsecond = 2\nthird = 3\n")
+    write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n\n## Run preferences\n"
+          "- agent cap: 30\n" + builders + "\n## Gates\n" + PARALLEL_GATES)
+    write(os.path.join(repo, ".council", "plans", "p.md"), "# Plan\n\n## Task Sequence\n" + "".join(
+        pack_task(n, "Task %d" % n, [("Owner", "x"), ("Touches", touches), ("Depends on", after)])
+        for n, touches, after in plan_tasks or (
+            (1, "`a.py`", "—"), (2, "`b.py`", "—"), (3, "`a.py`", "1"), (4, "`game/tests`", "—"),
+            (5, "`game/tests/x.py` (new)", "—"), (6, "one scenario", "—"))))
+    write(os.path.join(repo, ".gitignore"), ".council/runs/\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "init")
+    run = council(repo, "run", "open", "council-implement", env=session("s" + name))[1].strip().splitlines()[-1]
+    write_plan(run, selected=tuple("task-%d" % n for n, _, _ in plan_tasks or [(n, 0, 0) for n in range(1, 7)]))
+    council(repo, "state", "phase=prepare")
+    building(repo, "state", "phase=build", "input=.council/plans/p.md")
+    return repo, run
+
+
+def copy_of(run, task):
+    """Where task <task>'s copy is, as copies.tsv records it ('' with none on record)."""
+    rows = [line.split("\t") for line in read(os.path.join(run, "copies.tsv")).splitlines()[1:]]
+    return next((os.path.normpath(row[1]) for row in rows if row[0] == "task-%d" % task and len(row) > 1), "")
+
+
+def built_in_copy(repo, run, task, path, text, cause="none"):
+    """Task <task>'s builder in its copy: the file written there, its report, its seat running, its round saved."""
+    write(os.path.join(copy_of(run, task), path), text)
+    write(os.path.join(run, "report-%d.md" % task), PATCH_HEAD.format(cause=cause, removed="none", extra=""))
+    council(repo, "seat", "task-%d" % task, "running", "agent=b%d" % task)
+    return council(repo, "patch", "save", str(task))
+
+
 PARTS = []                   # (group, block), in file order
 ALONE = {"timing"}           # groups that must run with nothing else running (see evals/run_all.py)
 
@@ -10719,6 +10760,518 @@ def build_measures_its_pace(tmp):
 
 
 @part("build")
+def builders_together_in_copies(tmp):
+    """Builders at once (D82): tasks that neither depend on each other nor share a file build together, each in its own
+    copy of the project, made outside the project; council tree names them; a seat beside another is refused, naming
+    the reason and the next step, for a dependency, overlapping Touches (a folder over a file under it, an entry that
+    is no path), the limit, and no copy; a copy's gates run in it; its round is saved from it and joined onto the code
+    root by council patch apply, which drops the copy; a clash is refused with nothing changed; a close removes the
+    copies left."""
+    repo, run = parallel_build(tmp, "together")
+    code, out, err = council(repo, "tree")
+    check("tree: the tasks that may start together — ready, no dependency, no shared file — at the limit of 3, each "
+          "in its own copy", code == 0 and "\nmay start together: task-1, task-2, task-4 · builders at once: 3 — each "
+          "in its own copy: council copy make <task> before it is queued\n" in out, out + err)
+    before = (git(repo, "status", "--porcelain"), git(repo, "rev-parse", "HEAD"), read(os.path.join(repo, "a.py")))
+    code, out, err = council(repo, "copy", "make", "task-1")
+    copy1 = copy_of(run, 1)
+    ref1 = "refs/council/copy/%s/task-1" % os.path.basename(run)
+    check("copy make: a seat's own copy of the project is a worktree under the temporary folder, outside the project, "
+          "at a commit kept by its ref; nothing in the project moves", code == 0
+          and out.startswith("copy: task-1's own copy of the project → ")
+          and os.path.normcase(copy1).startswith(os.path.normcase(os.path.join(GIT_ENV["TMP"], "council-copies")))
+          and copy1.endswith("task-1") and not os.path.normcase(copy1).startswith(os.path.normcase(repo))
+          and read(os.path.join(copy1, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n"
+          and git(repo, "rev-parse", "--verify", ref1) and before == (git(repo, "status", "--porcelain"), git(
+              repo, "rev-parse", "HEAD"), read(os.path.join(repo, "a.py")))
+          and "\ntask-1\t" in read(os.path.join(run, "copies.tsv")), out + err)
+    council(repo, "copy", "make", "task-2")
+    code, out, err = council(repo, "seat", "task-1", "queued")
+    code2, out2, err2 = council(repo, "seat", "task-2", "queued")
+    check("seat: two build seats, each with its copy, sharing no file and neither depending on the other, are queued "
+          "together", code == 0 and code2 == 0, out + err + out2 + err2)
+    code, out, err = council(repo, "cap", "check", "--session", "stogether", "Agent",
+                             "type=small-council:council-builder", "seat=task-2", "file=report-2",
+                             "run=" + os.path.basename(run))
+    check("cap check: the agent gate lets task-2's builder out while task-1's is queued", code == 0 and not out,
+          out + err)
+    code, out, err = council(repo, "copy", "make", "task-3")
+    check("copy make: no copy for a task whose dependency is not done yet, naming it", code == 2
+          and "no copy made: task-3 depends on task 1, which is not done yet" in err
+          and not copy_of(run, 3), out + err)
+    code, out, err = council(repo, "seat", "task-3", "queued")
+    check("seat: a task that depends on one queued is refused beside it, naming the join to wait for",
+          code == 2 and "cannot start task-3 beside task-1 — one of the two tasks depends on the other" in err
+          and "council patch apply 1" in err, out + err)
+    council(repo, "copy", "make", "task-6")
+    code, out, err = council(repo, "seat", "task-6", "queued")
+    check("seat: a Touches entry that is no path ('one scenario') overlaps everything, and is refused beside another",
+          code == 2 and "cannot start task-6 beside task-1 — their Touches overlap: an entry that is no path, so "
+          "everything" in err, out + err)
+    code, out, err = council(repo, "seat", "task-4", "queued")
+    check("seat: a seat beside others with no copy of its own is refused, naming the command that makes one",
+          code == 2 and "task-4 has no copy of its own yet" in err and "council copy make task-4, then queue it again"
+          in err, out + err)
+    council(repo, "copy", "make", "task-4")
+    council(repo, "copy", "make", "task-5")
+    code, out, err = council(repo, "seat", "task-4", "queued")
+    code2, out2, err2 = council(repo, "seat", "task-5", "queued")
+    check("seat: a third seat with its copy joins the wave; a fourth is refused over the limit, naming it",
+          code == 0 and code2 == 2 and "cannot start task-5 — task-1, task-2, task-4 are queued or running, and the "
+          "config's `- builders at once: 3` lets 3 build at once (D82)" in err2, out + err + out2 + err2)
+    code, out, err = council(repo, "context", "build", "task-1")
+    check("context build: a seat with a copy is told to work there, to run each gate in it with --seat, and what the "
+          "tasks beside it touch, with the stop when an interface they use must change",
+          code == 0 and "Code root: %s — task-1's own copy of the project (D82)" % slash(copy1) in out
+          and "council gate <name> --seat task-1" in out
+          and "Beside you: task-2 (Touches: `b.py`); task-4 (Touches: `game/tests`)" in out
+          and "if an interface they use must change, stop with NEEDS: <what>" in out, out + err)
+
+    both = council_together(repo, ("gate", "unit", "--seat", "task-1", "--", "sleep 2"),
+                            ("gate", "unit", "--seat", "task-2", "--", "sleep 2"))
+    check("gate: gates in two copies run one at a time by default — the second waits for the first, says so, and "
+          "both pass, each with its outputs in its own place",
+          [c for c, _ in both] == [0, 0] and sum("gates in builders' copies run one at a time" in e
+                                                 for _, e in both) == 1
+          and os.path.isfile(os.path.join(run, "gates", "task-1", "unit.json"))
+          and os.path.isfile(os.path.join(run, "gates", "task-2", "unit.json"))
+          and not os.path.isfile(os.path.join(run, "gates", "unit.json")), workers_detail(both))
+    same = council_together(repo, ("gate", "slow", "--seat", "task-1", "--", "sleep 3"),
+                            ("gate", "quick", "--seat", "task-1", "--", "sleep 3"))
+    check("gate: two gates in one copy at once — one is refused, naming the copy",
+          sorted(c for c, _ in same) == [0, 2] and any("checks are already running for this run in task-1's copy" in e
+                                                       for _, e in same), workers_detail(same))
+    code, out, err = council(repo, "gate", "--all", "--seat", "task-1")
+    check("gate --all: refused for a seat with a copy — the Chair's set runs on the code root",
+          code == 2 and "council gate <name> --seat task-1" in err, out + err)
+
+    code, out, err = built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 2\nthird = 33\n")
+    saved = json.loads(read(os.path.join(run, "patches", "T1-1.json")) or "{}")
+    check("patch save: a round in a copy is the copy's change from the commit it was made at; the code root is "
+          "untouched", code == 0 and saved.get("copy") == "task-1" and saved.get("files") == ["a.py"]
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n", out + err)
+    built_in_copy(repo, run, 2, "b.py", "first = 11\nsecond = 2\nthird = 3\n")
+    code, out, err = council(repo, "patch", "apply", "1")
+    check("patch apply: a round still building in its copy is not joined", code == 2 and "task-1 is still running in "
+          "its copy" in err and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n", out + err)
+    council(repo, "seat", "task-1", "done", "tokens=1000")
+    council(repo, "seat", "task-2", "done", "tokens=1000")
+    write(os.path.join(repo, "b.py"), "first = 99\nsecond = 2\nthird = 3\n")      # the same line, changed in the root
+    code, out, err = council(repo, "patch", "apply", "2")
+    check("patch apply: a round that clashes with the code root is refused, nothing changed, naming the rebuild",
+          code == 2 and "can't be joined" in err and "they clash with it: b.py" in err
+          and "council copy drop task-2, then council seat task-2 queued" in err
+          and read(os.path.join(repo, "b.py")) == "first = 99\nsecond = 2\nthird = 3\n"
+          and os.path.isdir(copy_of(run, 2)) and not os.path.isfile(os.path.join(run, "patches", "T2-1-joined.json")),
+          out + err)
+    write(os.path.join(repo, "b.py"), "first = 1\nsecond = 2\nthird = 3\n")
+    write(os.path.join(repo, "a.py"), "first = 0\nsecond = 2\nthird = 3\n")      # another line of a.py: it merges
+    code, out, err = council(repo, "patch", "apply", "1")
+    check("patch apply: a finished copy's round is joined onto the code root by a three-way merge, recorded, and its "
+          "copy and ref dropped", code == 0 and "task 1 round 1 joined onto the files" in out
+          and read(os.path.join(repo, "a.py")) == "first = 0\nsecond = 2\nthird = 33\n"
+          and os.path.isfile(os.path.join(run, "patches", "T1-1-joined.json")) and not os.path.isdir(copy1)
+          and "\ntask-1\t" not in read(os.path.join(run, "copies.tsv"))
+          and subprocess.run([GIT, "rev-parse", "--verify", "-q", ref1], cwd=repo, env=GIT_ENV).returncode != 0,
+          out + err)
+    council(repo, "patch", "apply", "2")
+    write(os.path.join(repo, "a.py"), "first = 1\nsecond = 2\nthird = 33\n")      # the root's own edit undone
+    council(repo, "seat", "task-4", "failed", "note=dispatch failed")
+    code, out, err = council(repo, "seat", "task-3", "queued")
+    check("seat: after the joins, a task in the code root that depends on a joined one starts, with no notice of "
+          "files changed outside a round — a join is a round", code == 0 and "outside any round" not in err
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 33\n"
+          and read(os.path.join(repo, "b.py")) == "first = 11\nsecond = 2\nthird = 3\n", out + err)
+    council(repo, "seat", "task-3", "failed", "note=dispatch failed")
+
+    copy4 = copy_of(run, 4)
+    code, out, err = council(repo, "run", "close", "--status", "abandoned")
+    left = git(repo, "worktree", "list", "--porcelain")
+    check("run close: the copies left are removed with their refs", code == 0 and "removed 3 builder copies" in out
+          and left.count("worktree ") == 1 and copy4 and not os.path.isdir(copy4)
+          and git(repo, "for-each-ref", "refs/council/copy/") == "", out + err + left)
+
+
+@part("build")
+def builders_hold_and_stop_in_a_copy(tmp):
+    """A builder in its own copy (D82): patch hold takes its edits off the copy, and patch apply --held puts them back
+    there, never on the code root; a NEEDS: stop recorded on its seat holds what is left and drops the copy, so the task
+    resumes in a fresh copy (or the code root), where --held puts the edits back."""
+    repo, run = parallel_build(tmp, "held-copy", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    for n in (1, 2):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+    council(repo, "seat", "task-1", "running", "agent=b1")
+    copy1 = copy_of(run, 1)
+    write(os.path.join(copy1, "a.py"), "first = 1\nsecond = 2\nthird = HALF DONE\n")
+    code, out, err = council(repo, "patch", "hold", "1")
+    check("patch hold: a copy's unsaved edits are held from the copy, the code root untouched",
+          code == 0 and read(os.path.join(copy1, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n"
+          and os.path.isfile(os.path.join(run, "patches", "T1-held.patch"))
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n", out + err)
+    code, out, err = council(repo, "patch", "apply", "1", "--held")
+    check("patch apply --held: the held edits go back on the copy, never on the code root",
+          code == 0 and read(os.path.join(copy1, "a.py")) == "first = 1\nsecond = 2\nthird = HALF DONE\n"
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n" and slash(copy1) in out, out + err)
+    code, out, err = council(repo, "seat", "task-1", "done", "tokens=1000", "note=NEEDS: which name does it take?")
+    check("seat done with NEEDS: in a copy: its edits in no round are held and the copy dropped, naming the fresh copy "
+          "and --held", code == 0 and os.path.isfile(os.path.join(run, "patches", "T1-held.patch"))
+          and not os.path.isdir(copy1) and not copy_of(run, 1)
+          and "task-1 stopped in its own copy, so the copy is dropped" in err and "council copy make task-1" in err
+          and "council patch apply 1 --held" in err
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n", out + err)
+    code, out, err = council(repo, "copy", "make", "task-1")
+    fresh = copy_of(run, 1)
+    code2, out2, err2 = council(repo, "patch", "apply", "1", "--held")
+    check("copy make, then apply --held: the task resumes in a fresh copy, its held edits put back there",
+          code == 0 and code2 == 0 and read(os.path.join(fresh, "a.py")) == "first = 1\nsecond = 2\nthird = HALF DONE\n"
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n", out + err + out2 + err2)
+    code, out, err = council(repo, "seat", "task-2", "done", "tokens=1000", "note=NEEDS: which cache owns it?")
+    check("seat done with NEEDS: in a copy with no loose edits: the copy is dropped, nothing held",
+          code == 0 and not copy_of(run, 2) and not os.path.isfile(os.path.join(run, "patches", "T2-held.patch"))
+          and "task-2 stopped in its own copy, so the copy is dropped" in err, out + err)
+
+
+@part("build")
+def builders_stop_hook_in_a_copy(tmp):
+    """The builder's stop (builder_stop) for a builder in its own copy (D82): a round saved there lets it stop, judged
+    against the copy's files, not the code root's; with two builders running, a NEEDS: reply is judged for the
+    replying builder's own seat, by its agent id or the seat its dispatch names."""
+    repo, run = parallel_build(tmp, "stop-copy", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    for n in (1, 2):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+    code, out, err = built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 2\nthird = 33\n")
+    council(repo, "seat", "task-2", "running", "agent=b2")
+
+    def stop(reply, **given):
+        data = dict({"last_assistant_message": reply, "cwd": repo, "session_id": "sstop-copy"}, **given)
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "src", "council", "commands", "script.py"),
+                               "builder_stop"], input=json.dumps(data), capture_output=True, text=True, cwd=repo,
+                              env=GIT_ENV, encoding="utf-8", errors="replace")
+        return done.returncode, done.stdout
+    wrote = "Wrote %s/report-1.md — task 1, round 1 saved" % slash(run)
+    code, said = stop(wrote, agent_id="b1")
+    check("builder stop: a round saved in the builder's copy lets it stop — no false 'files changed after the round'",
+          code == 0 and not said, said)
+    write(os.path.join(copy_of(run, 1), "a.py"), "first = 1\nsecond = 2\nthird = 34\n")
+    code, said = stop(wrote, agent_id="b1")
+    check("builder stop: the copy's files changed after its round was saved — sent back to save again",
+          code == 1 and "the files changed after task 1 round 1 was saved" in said, said)
+    write(os.path.join(copy_of(run, 2), "b.py"), "first = 1\nsecond = 2\nthird = HALF\n")
+    code, said = stop("NEEDS: which cache owns the key?", agent_id="b2")
+    check("builder stop: with two builders running, a NEEDS: reply with edits in no round in its own copy is sent "
+          "back to hold them, by its agent id", code == 1 and "council patch hold 2" in said and "b.py" in said, said)
+    transcript = os.path.join(tmp, "stop-copy-agent.jsonl")
+    write(transcript, json.dumps({"message": {"content": "Seat: task-2\nRun: %s\nStart: the task" % run}}) + "\n")
+    code, said = stop("NEEDS: which cache owns the key?", agent_id="unknown", agent_transcript_path=transcript)
+    check("builder stop: by the seat its dispatch names when the agent id is not on record",
+          code == 1 and "council patch hold 2" in said, said)
+    code, said = stop("NEEDS: which cache owns the key?")
+    check("builder stop: two builders running and nothing that tells which replied — it lets the builder stop (D20)",
+          code == 0 and not said, said)
+
+
+@part("build")
+def builders_repair_trail_in_copies(tmp):
+    """A gate run in a builder's own copy (D82) is that task's repair record, read from the copy's own outputs and its
+    own event: attempts count per copy, a pass in one copy never closes another's open trail, and the stop after
+    three failures holds for that copy alone."""
+    repo, run = parallel_build(tmp, "repair-copy", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    for n in (1, 2):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+        council(repo, "seat", "task-%d" % n, "running", "agent=b%d" % n)
+    said = []
+    for seat, command in (("task-1", "echo boom; exit 1"), ("task-2", "echo boom; exit 1"), ("task-2", "echo ok"),
+                          ("task-1", "echo boom; exit 1"), ("task-1", "echo boom; exit 1"),
+                          ("task-1", "echo boom; exit 1"), ("task-2", "echo ok")):
+        code, out, err = council(repo, "gate", "unit", "--seat", seat, "--", command)
+        said.append((code, [line for line in (out + err).splitlines() if line.startswith("repair:")
+                            or "is stopped" in line]))
+    detail = repr(said)
+    check("repair: a failure in a copy is an attempt on that copy's task, read from its own outputs",
+          said[0][0] == 1 and any("repair: task T1 attempt 1 — failed" in line for line in said[0][1])
+          and not any("not counted" in line for _, lines in said for line in lines), detail)
+    check("repair: the other copy's failure and pass are its own trail — opened and closed under task 2",
+          any("repair: task T2 attempt 1 — failed" in line for line in said[1][1])
+          and any("repair: task T2 attempt 2 — passed" in line for line in said[2][1]), detail)
+    check("repair: task 2's pass left task 1's trail open — its next failures count on to the stop",
+          any("repair: task T1 attempt 2 — failed" in line for line in said[3][1])
+          and any("repair: task T1 attempt 3 — failed" in line for line in said[4][1])
+          and said[5][0] == 2 and any("gate unit is stopped" in line and "task T1" in line for line in said[5][1]),
+          detail)
+    check("repair: the stop on task 1's copy does not stop the gate in task 2's copy", said[6][0] == 0, detail)
+
+
+@part("build")
+def builders_second_round_in_a_copy(tmp):
+    """A second round saved in the same copy (D82) — a fix before the join — holds the whole change from the commit the
+    copy was made at, counts as a fix round, and joining it puts both rounds' work on the code root."""
+    repo, run = parallel_build(tmp, "second-round", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    council(repo, "copy", "make", "task-1")
+    council(repo, "seat", "task-1", "queued")
+    built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 2\nthird = 33\n")
+    council(repo, "seat", "task-1", "done", "tokens=1000")
+    council(repo, "seat", "task-1", "queued")
+    code, out, err = built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 22\nthird = 33\n")
+    check("patch save: a second round in the same copy with no cause is refused as a fix with no cause",
+          code == 2 and "round 2 of task 1 is a fix: name its cause" in err, out + err)
+    code, out, err = built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 22\nthird = 33\n",
+                                   cause="the second line was left at 2 · state: OBSERVED")
+    second = json.loads(read(os.path.join(run, "patches", "T1-2.json")) or "{}")
+    check("patch save: the second round in the copy is saved from the copy", code == 0 and second.get("round") == 2
+          and second.get("copy") == "task-1" and second.get("files") == ["a.py"], out + err)
+    council(repo, "seat", "task-1", "done", "tokens=1000")
+    code, out, err = council(repo, "patch", "apply", "1")
+    check("patch apply: the copy's last round is joined, holding both rounds' work, and the copy dropped",
+          code == 0 and "task 1 round 2 joined onto the files" in out
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 22\nthird = 33\n" and not copy_of(run, 1),
+          out + err)
+
+
+@part("build")
+def builders_wait_for_the_join(tmp):
+    """A task that depends on one built in a copy (D82) waits for its join: its seat and its copy are refused while
+    that round is not on the code root, naming council patch apply; once joined, it starts. An edit made in the code
+    root outside any round is never taken into a join's record: the next seat names it."""
+    repo, run = parallel_build(tmp, "wait-join")
+    council(repo, "copy", "make", "task-1")
+    council(repo, "seat", "task-1", "queued")
+    built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 2\nthird = 33\n")
+    council(repo, "seat", "task-1", "done", "tokens=1000")
+    code, out, err = council(repo, "seat", "task-3", "queued")
+    code2, out2, err2 = council(repo, "copy", "make", "task-3")
+    check("seat and copy make: a task whose dependency is done in its copy but not joined is refused, naming the join",
+          code == 2 and "it depends on task 1, built in its own copy but not joined onto the code root yet" in err
+          and "council patch apply 1, then queue task-3" in err and code2 == 2
+          and "council patch apply 1, then make its copy" in err2, out + err + out2 + err2)
+    write(os.path.join(repo, "game", "tests", "x.py"), "STRAY EDIT\n")
+    council(repo, "patch", "apply", "1")
+    code, out, err = council(repo, "seat", "task-3", "queued")
+    check("seat: once joined, the task starts in the code root — and the edit made there outside any round is named, "
+          "not taken into the join", code == 0 and "outside any round" in err and "game/tests/x.py" in err
+          and "council:   a.py" not in err, out + err)
+
+
+@part("build")
+def builders_close_keeps_copy_work(tmp):
+    """A close never loses a builder's work in its copy (D82): complete is refused while a copy holds edits no round
+    has or a round not joined, naming patch save and patch apply, nothing changed; abandoned holds the edits as a patch
+    in the run, names the unjoined round's patch, and removes the copies."""
+    repo, run = parallel_build(tmp, "close-copies", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    for n in (1, 2):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+    council(repo, "seat", "task-1", "running", "agent=b1")
+    write(os.path.join(copy_of(run, 1), "a.py"), "first = 1\nsecond = 2\nthird = UNSAVED\n")
+    built_in_copy(repo, run, 2, "b.py", "first = 1\nsecond = 2\nthird = 33\n")
+    council(repo, "seat", "task-1", "failed", "note=its agent stopped")
+    council(repo, "seat", "task-2", "done", "tokens=1000")
+    copy1, copy2 = copy_of(run, 1), copy_of(run, 2)
+    code, out, err = council(repo, "run", "close")
+    state = read(os.path.join(run, "session-state.md"))
+    check("run close: complete is refused while a copy holds unsaved edits or an unjoined round, naming each next step",
+          code == 2 and "council patch save 1" in err and "round 1 saved and not joined (council patch apply 2)" in err
+          and "status: in-progress" in state and os.path.isdir(copy1) and os.path.isdir(copy2), out + err)
+    code, out, err = council(repo, "run", "close", "--status", "abandoned")
+    held = read(os.path.join(run, "patches", "T1-held.patch"))
+    check("run close --status abandoned: the copy's unsaved edits are held as a patch, the unjoined round named, the "
+          "copies removed", code == 0 and "UNSAVED" in held and "T2-1.patch" in err
+          and not os.path.isdir(copy1) and not os.path.isdir(copy2), out + err)
+
+
+@part("build")
+def builders_join_judges_written_files(tmp):
+    """A join judges the files a copy's round wrote, not only its task's Touches (D82): a file outside them that
+    another task of the wave names is a clash — refused, nothing changed — and a file outside them no other task
+    names is joined; each is recorded as a copy.leaked event."""
+    repo, run = parallel_build(tmp, "leak", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—"), (3, "`c.py`", "—")))
+    for n in (1, 2):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+    write(os.path.join(copy_of(run, 1), "b.py"), "first = 1\nsecond = 2\nthird = LEAK\n")
+    built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 2\nthird = 33\n")
+    council(repo, "seat", "task-1", "done", "tokens=1000")
+    code, out, err = council(repo, "patch", "apply", "1")
+    leaked = [row for row in events(run) if row[3] == "copy.leaked"]
+    check("patch apply: a round that wrote a file another task of its wave names in Touches is refused as a clash",
+          code == 2 and "they clash with it: b.py (task 2 names it in its Touches)" in err
+          and "council copy drop task-1, then council seat task-1 queued" in err
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n"
+          and leaked and leaked[-1][4:6] == ["task-1", "refused"] and "files=b.py" in leaked[-1][6], out + err)
+    write(os.path.join(copy_of(run, 2), "notes.txt"), "a note\n")
+    built_in_copy(repo, run, 2, "b.py", "first = 1\nsecond = 2\nthird = 22\n")
+    council(repo, "seat", "task-2", "done", "tokens=1000")
+    code, out, err = council(repo, "patch", "apply", "2")
+    leaked = [row for row in events(run) if row[3] == "copy.leaked"]
+    check("patch apply: a file outside its Touches that no other task names is joined, and the leak recorded",
+          code == 0 and "it wrote outside its Touches: notes.txt (recorded)" in out
+          and read(os.path.join(repo, "notes.txt")) == "a note\n"
+          and leaked[-1][4:6] == ["task-2", "joined"] and "files=notes.txt" in leaked[-1][6], out + err)
+
+
+@part("build")
+def builders_take_back_a_joined_round(tmp):
+    """A red after the wave is diagnosed by taking the joined rounds back last-first (D82): council patch revert takes
+    a joined copy round off the code root, council patch apply joins it again; a copy's round never joined is refused
+    by revert, nothing changed."""
+    repo, run = parallel_build(tmp, "take-back", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—"), (3, "`c.py`", "—")))
+    write(os.path.join(repo, "c.py"), "c = 1\n")
+    for n in (1, 2, 3):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+    built_in_copy(repo, run, 1, "a.py", "first = 1\nsecond = 2\nthird = 33\n")
+    built_in_copy(repo, run, 2, "b.py", "first = 1\nsecond = 2\nthird = 22\n")
+    built_in_copy(repo, run, 3, "c.py", "c = 3\n")
+    for n in (1, 2, 3):
+        council(repo, "seat", "task-%d" % n, "done", "tokens=1000")
+    council(repo, "patch", "apply", "1")
+    council(repo, "patch", "apply", "2")
+    code, out, err = council(repo, "patch", "revert", "3")
+    check("patch revert: a copy's round never joined is refused — nothing of it is on the code root",
+          code == 2 and "never joined onto the code root" in err and read(os.path.join(repo, "c.py")) == "c = 1\n",
+          out + err)
+    code, out, err = council(repo, "patch", "revert", "2")
+    code2, out2, err2 = council(repo, "patch", "revert", "1")
+    check("patch revert: joined copy rounds come off the code root, last first",
+          code == 0 and code2 == 0 and read(os.path.join(repo, "b.py")) == "first = 1\nsecond = 2\nthird = 3\n"
+          and read(os.path.join(repo, "a.py")) == "first = 1\nsecond = 2\nthird = 3\n", out + err + out2 + err2)
+    code, out, err = council(repo, "patch", "apply", "2")
+    check("patch apply: a joined round taken off is joined again", code == 0 and "task 2 round 1 joined" in out
+          and read(os.path.join(repo, "b.py")) == "first = 1\nsecond = 2\nthird = 22\n", out + err)
+
+
+@part("build")
+def builders_copies_run_the_checks(tmp):
+    """A copy runs the checks as the code root does (D82): the ignored files .worktreeinclude names (else .env and
+    .env.*) are brought in; the config's copy setup runs once in each new copy, its output kept, a failure refusing the
+    copy; `- copy gates: together` lets gates in two copies run at once, with no wait."""
+    repo, run = parallel_build(tmp, "copy-env", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    write(os.path.join(repo, ".gitignore"), ".council/runs/\n.env*\nsecrets/\n")
+    write(os.path.join(repo, ".env"), "KEY=1\n")
+    write(os.path.join(repo, ".env.test"), "KEY=2\n")
+    write(os.path.join(repo, "secrets", "app.json"), "{}\n")
+    code, out, err = council(repo, "copy", "make", "task-1")
+    copy1 = copy_of(run, 1)
+    check("copy make: with no .worktreeinclude, .env and .env.* are brought into the copy, said; nothing else ignored",
+          code == 0 and read(os.path.join(copy1, ".env")) == "KEY=1\n" and read(os.path.join(copy1, ".env.test"))
+          == "KEY=2\n" and not os.path.exists(os.path.join(copy1, "secrets")) and "brought in: .env" in out, out + err)
+    council(repo, "copy", "drop", "task-1")
+    write(os.path.join(repo, ".worktreeinclude"), "# what the checks need\nsecrets/*.json\n")
+    config = os.path.join(repo, ".council", "council.config.md")
+    write(config, read(config).replace("- agent cap: 30\n", "- agent cap: 30\n- copy setup: echo installed > "
+                                       "secrets/setup-ran.txt\n- copy gates: together\n"))
+    code, out, err = council(repo, "copy", "make", "task-1")
+    copy1 = copy_of(run, 1)
+    check("copy make: .worktreeinclude's globs are brought in, and the copy setup runs there once, its output kept",
+          code == 0 and read(os.path.join(copy1, "secrets", "app.json")) == "{}\n"
+          and not os.path.exists(os.path.join(copy1, ".env"))
+          and read(os.path.join(copy1, "secrets", "setup-ran.txt")).strip() == "installed"
+          and os.path.isfile(os.path.join(run, "gates", "task-1", "copy-setup.txt"))
+          and not os.path.exists(os.path.join(repo, "secrets", "setup-ran.txt")), out + err)
+    write(config, read(config).replace("echo installed > secrets/setup-ran.txt", "echo no network; exit 3"))
+    code, out, err = council(repo, "copy", "make", "task-2")
+    check("copy make: a setup that fails refuses the copy, naming its output, and leaves no copy behind",
+          code == 2 and "the config's copy setup (`echo no network; exit 3`) failed (exit 3)" in err
+          and "copy-setup.txt" in err and not copy_of(run, 2)
+          and "no network" in read(os.path.join(run, "gates", "task-2", "copy-setup.txt"))
+          and git(repo, "worktree", "list", "--porcelain").count("worktree ") == 2, out + err)
+    write(config, read(config).replace("- copy setup: echo no network; exit 3\n", ""))
+    council(repo, "copy", "make", "task-2")
+    for n in (1, 2):
+        council(repo, "seat", "task-%d" % n, "queued")
+        council(repo, "seat", "task-%d" % n, "running", "agent=b%d" % n)
+    both = council_together(repo, ("gate", "unit", "--seat", "task-1", "--", "sleep 2"),
+                            ("gate", "unit", "--seat", "task-2", "--", "sleep 2"))
+    check("gate: under `- copy gates: together`, gates in two copies run at once — neither waits",
+          [c for c, _ in both] == [0, 0] and not any("run one at a time" in e for _, e in both), workers_detail(both))
+
+
+@part("build")
+def builders_one_at_a_time(tmp):
+    """`- builders at once: 1` is the build as before D82: no copy is made, a second seat is refused with the one-at-a-
+    time words alone; a lone seat with no copy starts as before, and a folder entry overlaps a file under it."""
+    repo, run = parallel_build(tmp, "one", builders="- builders at once: 1\n")
+    code, out, err = council(repo, "copy", "make", "task-1")
+    check("copy make: refused under builders at once: 1, naming the plain queue", code == 2
+          and "`- builders at once: 1` builds one task at a time in the code root" in err
+          and not os.path.isdir(os.path.join(run, "scratch")), out + err)
+    council(repo, "seat", "task-1", "queued")
+    code, out, err = council(repo, "seat", "task-2", "queued")
+    check("seat: one builder at a time, in the words before D82 and nothing more",
+          code == 2 and "cannot start task-2 — task-1 is queued, and one builder at a time edits project code (D42). "
+          "Wait for its line" in err and "D82" not in err, out + err)
+    code, out, err = council(repo, "tree")
+    check("tree: one task at a time names the next task alone", "\nmay start together: task-1 (started)" not in out
+          and "may start together: none now — wait for the line of task-1" in out, out + err)
+    repo, run = parallel_build(tmp, "folder")
+    code, out, err = council(repo, "seat", "task-4", "queued")
+    check("seat: a lone seat with no copy starts in the code root, as before", code == 0, out + err)
+    council(repo, "copy", "make", "task-5")
+    code, out, err = council(repo, "seat", "task-5", "queued")
+    check("seat: beside a seat in the code root, another is refused in the one-at-a-time words, naming the copies",
+          code == 2 and "cannot start task-5 — task-4 is queued, and one builder at a time edits project code (D42)"
+          in err and "council copy make task-<n> for every task of the wave before queuing it" in err, out + err)
+    council(repo, "seat", "task-4", "failed", "note=dispatch failed")
+    council(repo, "copy", "make", "task-4")
+    council(repo, "seat", "task-4", "queued")
+    code, out, err = council(repo, "seat", "task-5", "queued")
+    check("seat: a folder entry overlaps a file under it — game/tests and game/tests/x.py", code == 2
+          and "cannot start task-5 beside task-4 — their Touches overlap: game/tests/x.py ~ game/tests" in err,
+          out + err)
+
+
+@part("build")
+def builders_time_by_waves(tmp):
+    """The progress line counts the waves still to run when builders work at once (D82): three tasks that may build
+    together are one wave (25 + 15 minutes); one at a time they are three (3 × 25 + 15)."""
+    tasks3 = ((1, "`a.py`", "—"), (2, "`b.py`", "—"), (3, "`game/tests/x.py`", "—"))
+    repo, _ = parallel_build(tmp, "waves", plan_tasks=tasks3)
+    code, out, err = council(repo, "status", "--line")
+    check("status --line: three tasks that build together are one wave — about 40 min left",
+          code == 0 and out.rstrip().endswith("· task 0 of 3 done · about 40 min left"), out + err)
+    repo, _ = parallel_build(tmp, "waves-one", builders="- builders at once: 1\n", plan_tasks=tasks3)
+    code, out, err = council(repo, "status", "--line")
+    check("status --line: one at a time, the same three tasks are three — about 90 min left",
+          code == 0 and out.rstrip().endswith("· task 0 of 3 done · about 90 min left"), out + err)
+    chain = ((1, "`a.py`", "—"), (2, "`b.py`", "1"), (3, "`game/tests/x.py`", "—"))
+    repo, _ = parallel_build(tmp, "waves-chain", plan_tasks=chain)
+    code, out, err = council(repo, "status", "--line")
+    check("status --line: a task that depends on another is in a later wave — two waves, about 65 min left",
+          code == 0 and out.rstrip().endswith("· task 0 of 3 done · about 65 min left"), out + err)
+
+
+@part("build")
+def builders_cap_for_the_build(tmp):
+    """At a build's approval the Chair records one allowance for the whole build (D82): one builder and one retry per
+    task, the reader and the runner — `council cap allow <n>` with the owner's words — and builders start past the
+    config's cap up to it."""
+    repo, run = parallel_build(tmp, "cap", plan_tasks=((1, "`a.py`", "—"), (2, "`b.py`", "—")))
+    plan = os.path.join(run, "run-plan.tsv")
+    write(plan, read(plan).replace("budget\trun\tagent-cap\t10\t", "budget\trun\tagent-cap\t3\t"))
+    code, out, err = council(repo, "cap", "allow", "6", "--user-said", "Yes, build it")
+    check("cap allow: the build's allowance — 2 tasks × (a builder and a retry) + the reader and the runner",
+          code == 0 and "up to 6 in all" in out, out + err)
+
+    def dispatch(n):
+        return council(repo, "cap", "check", "--session", "scap", "Agent", "type=small-council:council-builder",
+                       "seat=task-%d" % n, "file=report-%d" % n, "run=" + os.path.basename(run))
+    for n in (1, 2):
+        council(repo, "copy", "make", "task-%d" % n)
+        council(repo, "seat", "task-%d" % n, "queued")
+    said = [dispatch(1), dispatch(2)]
+    for n in (1, 2):
+        council(repo, "seat", "task-%d" % n, "failed", "note=dispatch failed")
+        council(repo, "seat", "task-%d" % n, "queued")
+    said += [dispatch(1), dispatch(2)]
+    code, out, err = council(repo, "cap")
+    check("cap check: a wave's builders and their retries start past a cap of 3, under the owner's go for the build",
+          [c for c, _, _ in said] == [0, 0, 0, 0] and "4 of 3 agent runs used" in out
+          and "the user's go allows up to 6" in out, out + err + "".join(o + e for _, o, e in said))
+
+
+@part("build")
 def restore_point_and_undo(tmp):
     """The restore point (D57): council restore point commits the files as they are, uncommitted work and untracked
     files included, keeps it by a ref and writes restore.md, moving nothing; a second one is refused; council restore
@@ -11349,6 +11902,9 @@ with tempfile.TemporaryDirectory() as tmp:
     GIT_ENV["XDG_CACHE_HOME"] = os.path.join(tmp, "cache")   # session marks (see session()) stay here
     GIT_ENV["HOME"] = os.path.join(tmp, "home")              # ~/.cache's marks too (the agent gate leaves one): never the user's own
     os.makedirs(GIT_ENV["HOME"])
+    for name in ("TMPDIR", "TEMP", "TMP"):                   # builders' copies (D82) go under the temporary folder: here
+        GIT_ENV[name] = os.path.join(tmp, "systemp")
+    os.makedirs(GIT_ENV["TMP"])
     for group, block in PARTS:
         if group in chosen and (only is None or block.__name__ in only):
             block(tmp)

@@ -113,8 +113,12 @@ def _undo(run: Path, top: str, task: int, command: str, scratch: Path) -> str:
     the task's own), with the task's test files, the test the proof names and every round file its command names
     kept as they are now: left out of the undo, then written back, so a renamed or new one is there under its name
     now. '' when done, else which round would not come off and its files, or which kept file is missing."""
-    every = patches.rounds(run)
+    joined = {(join.task, join.round) for join in patches.joins(run)}
+    every = [one for one in patches.rounds(run) if not one.copy or (one.task, one.round) in joined]   # on the files
     own = [one for one in every if one.task == task]
+    if not own:
+        return "task %d's round, built in its own copy, is not joined onto the code root (council patch apply %d)" % (
+            task, task)
     off = [one for one in every if one.seq >= own[0].seq]
     kept = {path for one in own for path in one.files if patch_checks.TEST_PATH.search(path)}
     kept |= proof_reach.named_files(top, command, {path for one in off for path in one.files})

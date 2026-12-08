@@ -1,6 +1,10 @@
-"""One `council gate` per run at a time. Two copies write the same gates/<name>.txt and .json: a real run started
-`gate --all` twice, the second copy overwrote the first's output, and its results became the run's events and
-its baseline — a test failure that never happened.
+"""One `council gate` per run and code root at a time: the run's own (gates.lock), and one for each build seat's copy
+(gates-<seat>.lock, D82), never two in one root. A gate in a copy also takes the run's own lock, waiting for it (up to
+20 minutes, said once) rather than refusing, so builders edit together but their checks run one at a time: two test
+suites never share a port, a database or a cache. The config's `- copy gates: together` drops that second lock, so
+gates in two copies run at once. Two runs in one root write
+the same gates/<name>.txt and .json: a real run started `gate --all` twice, the second overwrote the first's output,
+and its results became the run's events and its baseline — a test failure that never happened.
 
 The lock is <run>/gates.lock, the mkdir lock of records/locks.py; its owner file holds the holder's process id
 (the operating system's, D33), then when it started. A second call never waits unless asked (--wait): it refuses
@@ -23,10 +27,19 @@ EXITS = {"SIGHUP": 129, "SIGINT": 130, "SIGTERM": 143}
 HELD: list[Path] = []
 
 
-def take(run: str, wait: bool, limit: str = str(WAIT_LIMIT)) -> None:
-    """Hold the run's gate lock until release(), or refuse (exit 2) before anything is written. limit is
-    --wait's, in seconds, as given: one that is no number refuses at the first wait, as bash's test did."""
-    lock, recovery, me = Path(run + "/gates.lock"), Path(run + "/gates.lock.recover"), str(os.getpid())
+def take(run: str, wait: bool, limit: str = str(WAIT_LIMIT), copy: str = "", together: bool = True) -> None:
+    """Hold the run's gate lock (copy: a build seat's own copy's, then, unless together, the run's own too, waited
+    for) until release(), or refuse (exit 2) before anything is written. limit is --wait's, in seconds, as given: one
+    that is no number refuses at the first wait, as bash's test did."""
+    _take(run, "/gates-%s.lock" % copy if copy else "/gates.lock", wait, limit, copy)
+    if copy and not together:
+        _take(run, "/gates.lock", True, limit if wait else str(WAIT_LIMIT), "", copy)
+
+
+def _take(run: str, name: str, wait: bool, limit: str, copy: str, queued: str = "") -> None:
+    """One lock taken, as take says; queued: the copy whose gate waits for the run's own lock (said once, and its
+    time limit said in its own words)."""
+    lock, recovery, me = Path(run + name), Path(run + name + ".recover"), str(os.getpid())
     tries = waited = 0
     while True:
         if not recovery.is_dir() and locks.make(lock):
@@ -47,14 +60,22 @@ def take(run: str, wait: bool, limit: str = str(WAIT_LIMIT)) -> None:
         holder = owners.named(pid) if pid.isdigit() else None
         if holder is not None and owners.holder_alive(holder, lock / "owner"):
             if not wait:
-                raise cli.Refusal("checks are already running for this run (%s, started %s, process %s) — wait for "
+                raise cli.Refusal("checks are already running for this run%s (%s, started %s, process %s) — wait for "
                                   "them to finish; nothing was started (to queue behind them instead: council gate "
-                                  "--wait …)" % (Path(run).name, since or "a moment ago", pid))
+                                  "--wait …)" % (" in %s's copy" % copy if copy else "", Path(run).name,
+                                                 since or "a moment ago", pid))
+            if queued and not waited:
+                cli.warn("council: %s's gate waits for the checks already running for this run (process %s, started "
+                         "%s) — gates in builders' copies run one at a time; it starts when they finish (up to %s "
+                         "seconds)" % (queued, pid, since or "a moment ago", limit))
             waited += 1
             if waited > (int(limit) if limit.isdigit() and limit.isascii() else -1):
                 raise cli.Refusal("checks are still running for this run (%s, started %s, process %s) after %s "
-                                  "seconds of --wait — nothing was started"
-                                  % (Path(run).name, since or "a moment ago", pid, limit))
+                                  "seconds of %s — nothing was started%s"
+                                  % (Path(run).name, since or "a moment ago", pid, limit,
+                                     "waiting: gates in builders' copies run one at a time" if queued else "--wait",
+                                     ". Run the gate again once they finish; `- copy gates: together` in the config "
+                                     "lets gates in two copies run at once" if queued else ""))
             time.sleep(1)
             continue
         tries += 1

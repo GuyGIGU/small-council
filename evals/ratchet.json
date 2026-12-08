@@ -125,9 +125,9 @@
    "longest_name": "invocations"
   },
   "src/council/commands/audit_checks.py": {
-   "lines": 386,
-   "longest": 38,
-   "longest_name": "agents_on_record"
+   "lines": 390,
+   "longest": 40,
+   "longest_name": "gates"
   },
   "src/council/commands/audit_steps.py": {
    "lines": 243,
@@ -140,18 +140,23 @@
    "longest_name": "_add"
   },
   "src/council/commands/build_pace.py": {
-   "lines": 149,
-   "longest": 20,
-   "longest_name": "with_builder"
+   "lines": 152,
+   "longest": 21,
+   "longest_name": "record"
   },
   "src/council/commands/build_seat.py": {
-   "lines": 244,
-   "longest": 19,
-   "longest_name": "dispatch_refusal"
+   "lines": 330,
+   "longest": 35,
+   "longest_name": "together_refusal"
+  },
+  "src/council/commands/builder_copy.py": {
+   "lines": 301,
+   "longest": 38,
+   "longest_name": "make"
   },
   "src/council/commands/builder_stop.py": {
-   "lines": 205,
-   "longest": 42,
+   "lines": 230,
+   "longest": 44,
    "longest_name": "_wrote"
   },
   "src/council/commands/cap.py": {
@@ -205,7 +210,7 @@
    "longest_name": "refuse_old"
   },
   "src/council/commands/context.py": {
-   "lines": 243,
+   "lines": 265,
    "longest": 24,
    "longest_name": "main"
   },
@@ -215,7 +220,7 @@
    "longest_name": "_fields"
   },
   "src/council/commands/dispatch.py": {
-   "lines": 126,
+   "lines": 127,
    "longest": 20,
    "longest_name": "main"
   },
@@ -270,8 +275,8 @@
    "longest_name": "stack_read"
   },
   "src/council/commands/gate.py": {
-   "lines": 247,
-   "longest": 28,
+   "lines": 255,
+   "longest": 34,
    "longest_name": "_gate"
   },
   "src/council/commands/gate_exec.py": {
@@ -290,9 +295,9 @@
    "longest_name": "main"
   },
   "src/council/commands/gate_lock.py": {
-   "lines": 93,
-   "longest": 38,
-   "longest_name": "take"
+   "lines": 114,
+   "longest": 46,
+   "longest_name": "_take"
   },
   "src/council/commands/gate_output.py": {
    "lines": 149,
@@ -300,8 +305,8 @@
    "longest_name": "zero_tests"
   },
   "src/council/commands/gate_repair.py": {
-   "lines": 110,
-   "longest": 26,
+   "lines": 113,
+   "longest": 27,
    "longest_name": "record"
   },
   "src/council/commands/gate_reuse.py": {
@@ -310,7 +315,7 @@
    "longest_name": "taken"
   },
   "src/council/commands/gate_run.py": {
-   "lines": 181,
+   "lines": 191,
    "longest": 36,
    "longest_name": "run_gate"
   },
@@ -325,7 +330,7 @@
    "longest_name": "refusal"
   },
   "src/council/commands/help.py": {
-   "lines": 192,
+   "lines": 198,
    "longest": 8,
    "longest_name": "main"
   },
@@ -420,13 +425,13 @@
    "longest_name": "status_nudge"
   },
   "src/council/commands/patch.py": {
-   "lines": 185,
-   "longest": 36,
+   "lines": 211,
+   "longest": 37,
    "longest_name": "save"
   },
   "src/council/commands/patch_apply.py": {
-   "lines": 182,
-   "longest": 35,
+   "lines": 201,
+   "longest": 42,
    "longest_name": "main"
   },
   "src/council/commands/patch_checks.py": {
@@ -438,6 +443,11 @@
    "lines": 92,
    "longest": 23,
    "longest_name": "_round"
+  },
+  "src/council/commands/patch_join.py": {
+   "lines": 194,
+   "longest": 38,
+   "longest_name": "join"
   },
   "src/council/commands/plan.py": {
    "lines": 136,
@@ -485,8 +495,8 @@
    "longest_name": "allow"
   },
   "src/council/commands/repair_trail.py": {
-   "lines": 389,
-   "longest": 59,
+   "lines": 397,
+   "longest": 60,
    "longest_name": "record"
   },
   "src/council/commands/resolve.py": {
@@ -500,8 +510,8 @@
    "longest_name": "show"
   },
   "src/council/commands/revert_check.py": {
-   "lines": 215,
-   "longest": 29,
+   "lines": 219,
+   "longest": 33,
    "longest_name": "_undo"
   },
   "src/council/commands/rounds.py": {
@@ -510,8 +520,8 @@
    "longest_name": "check_round"
   },
   "src/council/commands/run_close.py": {
-   "lines": 125,
-   "longest": 42,
+   "lines": 192,
+   "longest": 43,
    "longest_name": "main"
   },
   "src/council/commands/run_events.py": {
@@ -555,8 +565,8 @@
    "longest_name": "main"
   },
   "src/council/commands/seat.py": {
-   "lines": 224,
-   "longest": 38,
+   "lines": 228,
+   "longest": 42,
    "longest_name": "main"
   },
   "src/council/commands/seat_notes.py": {
@@ -585,12 +595,12 @@
    "longest_name": "_checked"
   },
   "src/council/commands/task_slice.py": {
-   "lines": 140,
+   "lines": 129,
    "longest": 19,
    "longest_name": "paths_in"
   },
   "src/council/commands/tree.py": {
-   "lines": 106,
+   "lines": 121,
    "longest": 21,
    "longest_name": "lines"
   },
@@ -650,7 +660,7 @@
    "longest_name": "undelivered"
   },
   "src/council/records/config.py": {
-   "lines": 497,
+   "lines": 500,
    "longest": 26,
    "longest_name": "with_pref"
   },
@@ -658,6 +668,11 @@
    "lines": 90,
    "longest": 34,
    "longest_name": "table"
+  },
+  "src/council/records/copies.py": {
+   "lines": 107,
+   "longest": 8,
+   "longest_name": "gates_together"
   },
   "src/council/records/earlier.py": {
    "lines": 159,
@@ -680,7 +695,7 @@
    "longest_name": "gates_listed"
   },
   "src/council/records/gates.py": {
-   "lines": 69,
+   "lines": 70,
    "longest": 19,
    "longest_name": "results"
   },
@@ -745,8 +760,8 @@
    "longest_name": "add"
   },
   "src/council/records/patches.py": {
-   "lines": 83,
-   "longest": 18,
+   "lines": 128,
+   "longest": 19,
    "longest_name": "rounds"
   },
   "src/council/records/paths.py": {
@@ -850,7 +865,7 @@
    "longest_name": "_locked"
   },
   "src/council/records/tasks.py": {
-   "lines": 92,
+   "lines": 111,
    "longest": 17,
    "longest_name": "read"
   },
@@ -873,6 +888,11 @@
    "lines": 81,
    "longest": 27,
    "longest_name": "rows"
+  },
+  "src/council/records/waves.py": {
+   "lines": 178,
+   "longest": 21,
+   "longest_name": "entries"
   },
   "src/council/records/writable.py": {
    "lines": 23,
@@ -910,8 +930,8 @@
    "longest_name": "seat_name"
   },
   "src/council/views/status_pace.py": {
-   "lines": 51,
-   "longest": 17,
+   "lines": 71,
+   "longest": 20,
    "longest_name": "left"
   },
   "src/council/views/status_usage.py": {

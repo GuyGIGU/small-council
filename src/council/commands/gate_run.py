@@ -39,6 +39,7 @@ class Call(NamedTuple):
     baseline: bool         # a baseline set: a gate's first output is kept
     seat: str = "chair"    # who ran it: --seat, else the Chair
     rerun: bool = False    # gate --all --rerun: run a gate already green on this tree
+    copy: str = ""         # the build seat whose own copy it runs in (D82): its gates' lock and outputs are their own
 
 
 class Result(NamedTuple):
@@ -90,16 +91,25 @@ def limit(call: Call, name: str) -> tuple[int, str]:
     return most, why + bad
 
 
-def event(run: str, name: str, value: str, detail: str, said: str) -> None:
-    """One gate event; a failure to record it is said on stderr and never changes the gate's result."""
-    event_note.append(run, "gate." + ("invalidated" if value == "invalid" else "finished"), name, value, detail, said)
+def outputs(call: Call, name: str) -> tuple[Path, Path]:
+    """(verdict, output) of a gate run: gates/<name>.*, or gates/<seat>/<name>.* for a gate run in a build seat's own
+    copy (D82) — except its own task's proof (before-<n>, after-<n>), which council check reads from gates/."""
+    own = call.copy and name in ("before-" + call.copy[5:], "after-" + call.copy[5:])
+    return gates.files(Path(call.run), gates.slug(name), under="" if own else call.copy)
+
+
+def event(run: str, name: str, value: str, detail: str, said: str, copy: str = "") -> None:
+    """One gate event (copy: the build seat whose copy it ran in, as `;copy=<seat>`, so the audit judges one gate at a
+    time per root); a failure to record it is said on stderr and never changes the gate's result."""
+    event_note.append(run, "gate." + ("invalidated" if value == "invalid" else "finished"), name, value,
+                      detail + (";copy=" + copy if copy else ""), said)
 
 
 def run_gate(call: Call, name: str, command: str, configured: bool = False) -> Result:
     """Run one gate and say its result; Result.code is its exit code. Its verdict records the tree it ran on and
     the seat that ran it; configured: the Gates table's row with its own command, which gate --all may reuse."""
     stem = gates.slug(name)
-    verdict, out = (path.as_posix() for path in gates.files(Path(call.run), stem))
+    verdict, out = (path.as_posix() for path in outputs(call, name))
     os.makedirs(str(Path(out).parent), exist_ok=True)
     most, why = limit(call, name)
     tree = git.disk_tree(call.top)
@@ -177,5 +187,5 @@ def _passed(call: Call, name: str, secs: int, empty: int, zero: str) -> Result:
             3: "pass — but nothing ran that it shows: it printed nothing (exit 0, %ss)" % secs}
     cli.say("gate %s: %s" % (name, said.get(empty, "pass (exit 0, %ss)" % secs)))
     event(call.run, name, "passed", "exit=0;seconds=%d;empty=%d" % (secs, 1 if empty else 0),
-          "gate passed, but its event was not recorded")
+          "gate passed, but its event was not recorded", call.copy)
     return Result(0, empty, False)

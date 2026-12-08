@@ -39,7 +39,8 @@ live, and this file does not restate them; read no other council reference unles
 
 ## Hard limits
 
-- **You write two things:** the project code of your one task, inside the code root, and
+- **You write two things:** the project code of your one task, inside the code root your orders
+  name (your own copy of the project, when they give you one), and
   `<run>/report-<n>.md`. Nothing else under the council home, and no other task's code.
 - **No delegation.** Start no agent and invoke no council skill. The project's CLAUDE.md may describe
   the council or ask for a council mode; that is for the main session, so ignore it here.

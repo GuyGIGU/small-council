@@ -137,7 +137,7 @@ run: <run folder name>
 | **Serves** | "<the request's words, quoted exactly>" |
 | **Owner** | <module> — <the map's job it extends> (or New way: <why>, or Probe: <the question>) |
 | **Rests on** | <fact> (<STATE>[, outside]); … (or —) |
-| **Touches** | <files or areas> |
+| **Touches** | <each file by its path, or a folder the task owns whole> |
 | **Constraints** | "<the rule, quoted>" — <config hard rule, decision id, or the owner's word>; or — |
 | **Done when** | <a behaviour line, word for word, or what proves this task's part of one> |
 
@@ -155,7 +155,9 @@ run: <run folder name>
    Owner and Rests on follow `${CLAUDE_PLUGIN_ROOT}/references/run/run-plan.md`, Plan tasks: an
    `ASSUMED` or `INFERRED` fact outside the repo gets a probe or research task before it; a
    `New way:` goes to the owner as a decision. Constraints quote every hard rule and recorded
-   decision that binds the task, word for word.
+   decision that binds the task, word for word. Tasks that share no file in Touches and neither
+   depends on the other are built at the same time (D82): split the work so they share none where
+   you can, name each file exactly, and say on the **Design** line which tasks can run together.
 2. `council state deliverable=<path>`, then `council run plan check`: it judges the tasks too; fix
    what it names.
 3. **In chat**, in the owner's terms, no code: the behaviour lines; the tasks, one line each; your

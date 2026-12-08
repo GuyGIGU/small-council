@@ -27,7 +27,8 @@ def main(args: cli.Args, words: list[str]) -> int:
     code, lost = events.ready(run)
     if code == 1:                                         # a torn line: refused with the repair; the lock is left
         event_note.writable(run)                          # to the stale-lock check, as a close that dies leaves it
-    held = closing.undelivered(run) if status == "complete" and not state_write.closed(run) else ""
+    first = status == "complete" and not state_write.closed(run)
+    held = (_unfinished_copies(run) or closing.undelivered(run)) if first else ""
     if held:
         locks.release(lock)
         raise cli.Refusal(held)
@@ -75,6 +76,8 @@ def _close(run: Path, status: str, lost: str, real: bool) -> None:
         cli.warn("council: seats still marked running or queued: %s — their results will not be read; wait for "
                  "them, or record each (council seat <slug> failed or skipped) before closing" % busy)
     close_report.claims_note(run, status)
+    if status != "paused":
+        _drop_copies(run)
     codes = _complete(run, home) if status == "complete" else ""
     if real:
         detail = _detail(seat_list, totals)
@@ -84,6 +87,70 @@ def _close(run: Path, status: str, lost: str, real: bool) -> None:
                               detail + (";warnings=" + codes if codes else ""), "the run is closed, but its close "
                               "event could not be recorded — council run events check --run " + run.name)
         nudges.status_nudge(run, "close", True)
+
+
+def _unfinished_copies(run: Path) -> str:
+    """A complete close's refusal while a build's copy (D82) holds work it would lose: edits no saved round has, or a
+    saved round not joined onto the code root; '' when none does."""
+    from council.records import copies     # only a build with copies has any to judge
+    if not copies.rows(run):
+        return ""
+    from council.commands import builder_copy
+    found = builder_copy.loose(run)
+    if not found:
+        return ""
+    said = ["%s: %s" % (each.one.seat, "; ".join(
+        ["%d file(s) in no saved round (council patch save %d, or council patch hold %d)" % (
+            len(each.files), int(each.one.seat[5:]), int(each.one.seat[5:]))] * bool(each.files)
+        + ["round %s saved and not joined (council patch apply %s)" % (
+            ", ".join(str(number) for number in each.rounds), each.one.seat[5:])] * bool(each.rounds)))
+        for each in found]
+    return ("the run can't close complete: a builder's copy still holds work the close would remove — %s. Join or "
+            "save it first, or drop what is not wanted (council copy drop task-<n>), then close again; a run closed "
+            "--status abandoned keeps each copy's work as a patch in the run" % " · ".join(said))
+
+
+def _drop_copies(run: Path) -> None:
+    """A closed build's copies (D82) go with it, their refs too; a paused run keeps them for its resume. An abandoned
+    close keeps what a copy held first: its edits in no round held in the run (council patch hold), its unjoined rounds
+    named where their patches stay. What could not be removed or held is said, with the next step."""
+    from council.records import copies     # only a build with copies has any to drop
+    found = copies.rows(run)
+    if not found:
+        return
+    from council.commands import builder_copy
+    kept = _keep_work(run, builder_copy)
+    found = [one for one in found if one.seat not in kept]
+    left = [said for said in (builder_copy.discard(run, one) for one in found) if said]
+    cli.say("removed %d builder cop%s of the project and %s ref%s" % (
+        len(found) - len(left), "y" if len(found) - len(left) == 1 else "ies", "its" if len(found) == 1 else "their",
+        "" if len(found) == 1 else "s"))
+    for said in left:
+        cli.warn("council: " + said)
+
+
+def _keep_work(run: Path, builder_copy: object) -> set:
+    """Before an abandoned close drops the copies: each one's edits in no round held as patches/T<n>-held.patch, and
+    its saved rounds not joined named (their patches stay in patches/). The seats whose edits could not be held: their
+    copies stay, said with the next step."""
+    from council.commands import patch_apply
+    from council.records import patches
+    stays = set()
+    for each in builder_copy.loose(run):
+        number = int(each.one.seat[5:])
+        if each.files:
+            try:
+                patch_apply.hold(run, number)
+            except cli.Refusal as refused:
+                stays.add(each.one.seat)
+                cli.warn("council: %s's copy (%s) is kept: its edits in no round could not be held (%s) — save them "
+                         "aside by hand, then council copy drop %s" % (each.one.seat, each.one.path, refused,
+                                                                       each.one.seat))
+        for saved in each.rounds:
+            cli.warn("council: task %d round %d, saved in its copy, was never joined onto the code root — its patch "
+                     "stays: %s" % (number, saved, (patches.folder(run) / (patches.name(number, saved) + ".patch"))
+                                    .as_posix()))
+    return stays
 
 
 def _detail(seat_list: list, totals: dict) -> str:

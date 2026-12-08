@@ -7,6 +7,12 @@ patches/T<n>-held.patch and taken off the files, all or nothing — a builder th
 unfinished edits out of the next task's gates and round. council patch apply <task> --held puts them back and removes
 the file, or refuses with nothing changed.
 
+A round saved in a seat's own copy (D82) is joined onto the code root instead (patch_join): merged three ways,
+recorded as joined, its copy dropped; a clash is refused with nothing changed. A joined round comes off with patch
+revert as any round does, and patch apply joins it again; a copy's round never joined is refused by revert, as nothing
+of it is on the code root. hold and apply --held work on the task's own root: its copy while it has one, else the
+code root (root), so held edits go back on wherever the task resumes.
+
 `undo` and `redo` are the one way a saved round's patch comes off or goes on the files of a folder: `git apply`,
 all or nothing, naming the files that would not apply. Their callers are the two commands here and council check's
 revert check (revert_check), which undoes a task's rounds in a scratch copy of the project."""
@@ -19,7 +25,7 @@ from pathlib import Path
 from council import diff, git
 from council.commands import cli, resolve
 from council.records import home as where
-from council.records import patches
+from council.records import copies, patches
 
 FAILED = re.compile(r"error: patch failed: (.+):[0-9]+")
 NAMED = re.compile(r"error: (.+?): .+")
@@ -78,6 +84,13 @@ def main(args: cli.Args, run: Path, verb: str, task: int) -> int:
     one = round_of(run, task, args.value("round"), verb)
     top = resolve.field(run, "code-root") or where.this_tree()
     patch = patches.folder(run) / (patches.name(task, one.round) + ".patch")
+    if one.copy and verb == "apply" and patch.is_file():
+        from council.commands import patch_join
+        return patch_join.join(run, one, top, patch)
+    if one.copy and verb == "revert" and (task, one.round) not in {(j.task, j.round) for j in patches.joins(run)}:
+        raise cli.Refusal("patch revert refused, nothing changed: task %d round %d was built in task-%d's own copy and "
+                          "never joined onto the code root, so nothing of it is on the files in %s — council patch "
+                          "show %d lists its rounds" % (task, one.round, task, top, task))
     if not patch.is_file():
         raise cli.Refusal("the patch of task %d round %d is not in %s — it can't be put on or taken off; council "
                           "patch show %d lists the rounds on record" % (task, one.round, patches.folder(run).as_posix(),
@@ -97,6 +110,12 @@ def main(args: cli.Args, run: Path, verb: str, task: int) -> int:
             % (task, one.round, "taken off" if verb == "revert" else "put back on", top, len(one.files),
                ", ".join(one.files) or "none"))
     return 0
+
+
+def root(run: Path, task: int) -> str:
+    """Where task <task>'s builder works: its seat's own copy when it has one (D82), else the code root."""
+    held = copies.of(run, "task-%d" % task)
+    return held.path if held else resolve.field(run, "code-root") or where.this_tree()
 
 
 def round_of(run: Path, task: int, wanted: str, verb: str) -> patches.Round:
@@ -126,8 +145,8 @@ def hold(run: Path, task: int) -> int:
     patches/T<n>-held.patch, then taken off the files through undo, all or nothing; nothing to hold says so."""
     from council.commands import patch     # patch save's own start and diff
     held = patches.held(run, task)
-    top = resolve.field(run, "code-root") or where.this_tree()
-    start = patch.start_of(run, top, "", patches.rounds(run))
+    top, kept = root(run, task), copies.of(run, "task-%d" % task)
+    start = copies.start(run, kept) if kept else patch.start_of(run, top, "", patches.rounds(run))
     tree = git.files_tree(top)
     if not tree:
         raise cli.Refusal("can't read the files in %s as a git tree — patch hold needs the code root in git" % top)
@@ -164,7 +183,7 @@ def put_back(run: Path, task: int) -> int:
     if not held.is_file():
         raise cli.Refusal("task %d has no held edits (%s isn't there) — council patch hold %d takes a stopped "
                           "builder's edits off the files into it" % (task, held.as_posix(), task))
-    top = resolve.field(run, "code-root") or where.this_tree()
+    top = root(run, task)
     wrong = redo(top, held)
     if wrong:
         raise cli.Refusal("patch apply --held refused, nothing changed: task %d's held edits don't go on the files in "

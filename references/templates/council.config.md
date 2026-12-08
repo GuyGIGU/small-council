@@ -17,6 +17,7 @@ go on the book's stack page, not here.>
 - models: builder=inherit, review=inherit, verifier=inherit, map=inherit
 - build tier: light
 - checking: one per batch
+- builders at once: 3
 - pushes: on
 - sharing: team
 <!-- Add `- notifications: off` here to suppress `council status --line` and council phone alerts.
@@ -33,6 +34,18 @@ go on the book's stack page, not here.>
      build start one and refuses a second without your go. Per task: no such limit. Every build is
      checked once, by a reader and a runner on the whole change, whatever this line says. Missing
      means one per batch.
+     "builders at once": 1 | 2 | 3 — how many of a build's tasks may be built at the same time. Tasks
+     that share no file and do not depend on each other go out together, each builder in its own
+     copy of the project, joined back one by one (references/run/parallel-build.md). A fresh copy
+     holds no installed dependencies or build output, so its first check may rebuild them. 1 builds
+     one task at a time in the project itself, as before. Missing means 3.
+     "copy setup": <command> — run once in each builder's copy right after it is made, such as
+     `npm ci` or `uv sync`, so its checks find what they need; its output is kept in the run, and a
+     failure refuses the copy. The ignored files the checks need (an .env) are brought in from
+     the project's .worktreeinclude, one glob per line, else .env and .env.*. Missing means none.
+     "copy gates": one at a time | together — whether checks in two builders' copies may run at
+     the same time. One at a time (missing) keeps test suites from sharing a port, a database or a
+     cache: a check waits for the one running. Together suits checks that share nothing.
      "open items": ask | fix now — an older config's line, still read, and it changes nothing: a
      build fixes the problems its check at the end confirms in the change in one round, without
      asking, and never starts a second (references/run/build-receipt.md, Open items). What is still

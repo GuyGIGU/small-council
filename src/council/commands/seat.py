@@ -59,6 +59,10 @@ def main(args: cli.Args, words: list[str]) -> int:
         except OSError:
             cli.warn("council: the tool-call count was not recorded (%s)" % tools.as_posix())
     seat_notes.report(run, slug, got)
+    if state not in build_seat.STARTED and build_seat.task_of(run, slug) is not None \
+            and build_seat.needs(got["note"]):
+        from council.commands import builder_copy     # a stop in a copy: its edits held, the copy dropped (D82)
+        builder_copy.stopped(run, slug)
     if starting:
         build_seat.say_outside(run, slug)
     cap.note(run)                                         # the reminders last, so they are seen
