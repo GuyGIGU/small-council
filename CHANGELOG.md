@@ -21,6 +21,20 @@ All notable changes to this project are documented here. The format is based on
   council, or whenever you ask for one.
 
 ### Added
+- Small jobs cost about what plain Claude costs (D83). When `/council` sees a small job (two tasks
+  at most, a handful of files, built the way the project already does it, nothing hard to undo),
+  it picks a new depth, **Light**: the main session does the work itself, with no builder, reader
+  or runner agents, for about 100k tokens and 10 minutes a task plus your checks. It still keeps
+  your words split into the parts you asked for, a restore point, your checks after each task, a
+  check that fails before the change and passes after it, every part checked against the code and
+  a run, and the report with its undo line. The quote offers once: say "full council" to have a
+  reader and a runner check it too. If something turns up on the way that is hard to undo, a real
+  choice, or a bug the job rests on, it stops, tells you, and moves to the bigger council with a
+  new quote. `/council-implement` offers Light too, for review findings or post-game gaps that
+  small.
+- Questions about the whole project, such as "is the code quality any good?" or "are we
+  healthy?", now go to the health pass (`/council-health`), not a code review; a review is for one
+  change or a pull request.
 - A build can work on up to three tasks at the same time (D82). Tasks that touch different files
   and don't depend on each other go out together, each builder working in its own copy of the
   project, so none can step on another's files. When they finish, each task's changes are joined

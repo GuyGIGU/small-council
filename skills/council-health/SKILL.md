@@ -1,6 +1,6 @@
 ---
 name: council-health
-description: Small Council health pass — one agent reads the whole project against its book (the design page, the stack page, the decisions log, known problems) and finds where the code drifted from it; you get a handful of refactors, each with its cost, its reason and whether it can be undone, checked against the code before you see it, and the rest kept in known problems. Builds nothing. Use for "how healthy is the project?", "where has it drifted?", "what should we refactor?" or /council-health. Propose its cost first.
+description: Small Council health pass — one agent reads the whole project against its book (the design page, the stack page, the decisions log, known problems) and finds where the code drifted from it; you get a handful of refactors, each with its cost, its reason and whether it can be undone, checked against the code first, the rest kept in known problems. Builds nothing. Use for any question on the whole project's quality or health ("is the code quality any good?", "are we healthy?", "does it follow hygiene?", "what should we refactor?") or /council-health, not a code review. Propose its cost first.
 ---
 
 # Council Health

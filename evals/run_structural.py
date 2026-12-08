@@ -308,6 +308,26 @@ check("builders together, extended (D82): a stopped builder never resumes in its
       and "judges the files the round wrote, not only its Touches" in parallel
       and "\"copy setup\": <command>" in config_template and "\"copy gates\": one at a time | together"
       in config_template and "| `copy.leaked` |" in read("references", "run", "event-stream.md"))
+light_page = flat(read("references", "run", "light-build.md"))
+check("Light (D83): /council's smallest depth and council-implement's offer both point at light-build.md, which "
+      "keeps the parts, the restore point, the checks, a pair per task, the Chair's own check of each part, the "
+      "report and its undo line, offers the full council once in the quote and ends Light on what it finds; a "
+      "question on the whole project's quality routes to the health pass, not a review",
+      "**Light** (two tasks at most, a handful of files, one existing way, nothing hard to undo, no new design or "
+      "fork)" in flat(skill["council"]) and "references/run/light-build.md" in flat(skill["council"])
+      and "Findings or gaps Light's size: offer Light" in impl_flat
+      and "references/run/light-build.md" in impl_flat
+      and all(p in light_page for p in (
+          "size `solo`", "`council restore point`", "`<run>/tasks.md`", "`## Your request`",
+          "**Every task records its before-and-after pair**", "`<run>/verify-self.md`",
+          "MET, PARTLY MET, NOT MET or CAN'T TELL", "`council seat chair done agents=0`", "the Undo line",
+          "about 100k a task", "say 'full council' for a reader and a runner", "## Found on the way: Light ends"))
+      and "light-build.md" in read("references", "run", "resume.md")
+      and "Light build (D83" in read("references", "templates", "run-plan-implement.tsv")
+      and "is the code quality any good?" in description(skill["council-health"])
+      and "not a code review" in description(skill["council-health"])
+      and "council-health's" in description(skill["council-review"])
+      and "quality or health is council-health's question" in flat(skill["council"]))
 resume_doc = read("references", "run", "resume.md")
 check("resume.md: resuming a run records this session as its driver (council run resume), and a run from before 2.0 "
       "is closed paused and started again, its record still readable (D77)",

@@ -1,6 +1,6 @@
 ---
 name: council-review
-description: Small Council code review by two agents at once — a reader that checks the change against its own record and traces its callers, and a runner that runs both ends of the change in a scratch clone — with every serious finding checked against the code before the owner sees it, in the owner's terms, and a fix hand-off. Use for a requested council review, a completed change or a PR ready for review. Propose its cost first; /council-review approves it within the configured size.
+description: Small Council code review by two agents at once — a reader that checks the change against its own record and traces its callers, and a runner that runs both ends of the change in a scratch clone — with every serious finding checked against the code before the owner sees it, in the owner's terms, and a fix hand-off. Use for a requested council review of a change, a completed change or a PR ready for review; the whole project's quality or health is council-health's. Propose its cost first; /council-review approves it within the configured size.
 ---
 
 # Council Review

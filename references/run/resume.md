@@ -10,7 +10,9 @@ when the user says to go on with a paused run, or when you hand the work on to a
   with each. Re-invoke the skill named by the run's `mode:`, read `session-state.md` and `ask.md`,
   re-read the method for its phase, and continue: every mode's method is its own page, the step for
   that phase. A plan or build run whose `ask.md` source line ends `(/council)` is a step of the
-  whole loop: re-invoke council, whose Resume names the step.
+  whole loop: re-invoke council, whose Resume names the step. Before either: a council-implement run
+  whose plan is `solo` with the reader and the runner skipped is a Light build (D83), from /council
+  or not: carry on from `references/run/light-build.md`.
   No hook message? Run `council run status`.
 - **A run from before 2.0** (it entered Assign, Brief or Collect, its mode is `context-core`, or it
   has no `brief.md`) can't be carried on: `council run resume` and `council state phase=` refuse

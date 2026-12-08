@@ -10712,6 +10712,75 @@ def build_opens_with_the_pair(tmp):
 
 
 @part("build")
+def build_light_closes_on_its_path(tmp):
+    """A Light build (D83): /council's smallest depth is a Solo build (D42) with the reader's and the runner's rows
+    skipped, as references/run/light-build.md says — the Chair builds its one or two tasks itself from <run>/tasks.md,
+    with a before-and-after pair, the checks after each, and checks each part of the owner's request itself into
+    verify-self.md. Its plan passes as solo with no agent (and is refused while the pair is still selected); the
+    round saves with no build seat; council check finds the proof; the run closes complete with no warning, the audit
+    failing nothing for the seats it never started, and no builder pace is measured from a build with no builder."""
+    repo = small_council_repo(tmp, "light", "| unit | `test -f a.txt && echo '1 passed'` | grounding, verify | yes "
+                                             "| ok | `true` | none | - |\n")
+    code, run, err = council(repo, "run", "open", "council-implement")
+    run = run.strip().splitlines()[-1]
+    plan = read(os.path.join(run, "run-plan.tsv"))
+    solo = plan.replace("size\tsquad\t", "size\tsolo\t").replace("estimated-tokens\t<pending>",
+                                                               "estimated-tokens\t150000")
+    write(os.path.join(run, "run-plan.tsv"), solo)
+    kcode, kout, kerr = council(repo, "run", "plan", "check")
+    light = "".join(line for line in solo.splitlines(True) if not re.match(r"(context|budget)\t(reader|runner)\t", line))
+    light = re.sub(r"(?m)^(seat\t(?:reader|runner)\tdisposition\t)selected\t.*$",
+                   r"\1skipped\tLight: the main session checks each part itself (D83)", light)
+    write(os.path.join(run, "run-plan.tsv"), light)
+    pcode, pout, perr = council(repo, "run", "plan", "check")
+    check("run plan check: a Light build's plan — solo, the reader and the runner skipped, no task rows — is valid with "
+          "no agent; while the pair is still selected a solo plan is refused (D83)",
+          code == 0 and kcode == 1 and "Solo must not select delegated agents" in kout + kerr and pcode == 0
+          and "plan: valid · solo · 1 selected, 2 skipped · 0 agent run(s)" in pout, kout + kerr + pout + perr)
+    write(os.path.join(run, "ask.md"), "# Ask — greeting\nsource: said at the time (/council)\n\n## In your words\n"
+          "make the greeting say hello\n")
+    write(os.path.join(run, "tasks.md"), "# Tasks\n\n## Task Sequence\n### 1. Greeting\n| | |\n|---|---|\n"
+          "| **Depends on** | — |\n| **Serves** | \"make the greeting say hello\" |\n| **Owner** | `a.txt` |\n"
+          "| **Touches** | `a.txt` |\n| **Done when** | The greeting says hello. |\n")
+    council(repo, "state", "phase=prepare")
+    council(repo, "gate", "--all")
+    building(repo, "state", "phase=build", "baseline=unit: pass")
+    council(repo, "gate", "before-1", "--", "grep -q hello a.txt")
+    write(os.path.join(repo, "a.txt"), "hello\n")
+    council(repo, "gate", "after-1", "--", "grep -q hello a.txt")
+    write(os.path.join(run, "report-1.md"), "Cause: none\nOwner: a.txt\nRemoved: none\nAssumed: nothing\n")
+    scode, sout, serr = council(repo, "patch", "save", "1")
+    council(repo, "gate", "--all")
+    check("patch save: the Chair's own round in a Light build saves with no build seat (D42, D83)",
+          scode == 0 and "task 1 round 1 saved" in sout, sout + serr)
+    council(repo, "state", "phase=challenge")
+    write(os.path.join(run, "verify-self.md"), "# Self-check\n| # | Item | Verdict | Evidence |\n|---|---|---|---|\n"
+          "| 1 | make the greeting say hello | MET | a.txt:1; grep -q hello a.txt exit 0 |\n")
+    council(repo, "seat", "chair", "done", "agents=0")
+    council(repo, "state", "phase=deliver")
+    ccode, cout, cerr = council(repo, "check")
+    council(repo, "ask", "save")
+    log = ".council/logs/2026-12-08-greeting.md"
+    write(os.path.join(repo, log), "# Council Implementation Log — greeting\nRun: %s\n\n## Your request\n"
+          "| Part | You asked | Verdict | How it was shown |\n|---|---|---|---|\n| 1 | \"make the greeting say hello\" "
+          "| MET | grep -q hello a.txt |\n\n## Shortcuts and concessions\nnone\n" % os.path.basename(run))
+    council(repo, "state", "phase=learn", "deliverable=" + log)
+    code, out, err = council(repo, "run", "close")
+    audit = read(os.path.join(run, "audit.md"))
+    closed = [e for e in events(run) if e[3] == "run.closed"]
+    check("council check: a Light build's task is proved by its own before-and-after pair, with no runner (D83)",
+          ccode == 0 and "Checked by machine:" in cout and "no proof pair" not in cout, cout + cerr)
+    check("run close: a Light build closes complete with no warning, the audit failing nothing for the reader and the "
+          "runner it skipped, the Chair's own seat on record (D83)",
+          code == 0 and "complete" in out and closed and "warnings=" not in closed[-1][6]
+          and "\n0 failed," in audit and "Every seat on record: all 1 selected seat(s), the Chair's own included" in audit
+          and "Stages: convene > prepare > build > challenge > deliver > learn" in audit, out + err + audit[:2000])
+    check("run close: a Light build measures no builder pace — it had no builder — so the next quote is untouched (D81)",
+          not os.path.isfile(os.path.join(repo, ".council", "build-pace.tsv"))
+          and "- estimates:" not in read(os.path.join(repo, ".council", "council.config.md")), out + err)
+
+
+@part("build")
 def build_measures_its_pace(tmp):
     """Honest prices (D81): a build's complete close measures its builders — each task's tokens, every round on its
     seat summed, its minutes from each builder's start to its finish, and the model it ran on — adds them to the
