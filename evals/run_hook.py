@@ -51,7 +51,8 @@ PreToolUse (hooks/agent-gate.sh), fed through hooks.json's own command and match
   - refuses a council-worker or council-verifier while the council home, or the run folder the dispatch
     names, is not writable from the session (found by trying to make a file, issue 51) — from a linked
     worktree too, where the home is the main checkout's — and lets an ordinary agent through.
-Stop (hooks/turn-end.sh): sends the Chair back once while the run's first status card is still due.
+Stop (hooks/turn-end.sh): sends the Chair back once while the run's first status card is still due, and once per
+waiting stretch for a wait on the owner — never while a background task the session's transcript shows is still out.
 PreToolUse (hooks/bash-gate.sh), fed through hooks.json's own command and matcher:
   - refuses (exit 2, one line on stderr) a command that pipes the helper into head, tail or grep —
     `2>&1 |`, `|&`, bash <path>/bin/council, a loop or group piped whole, a variable set to the helper;
@@ -734,9 +735,14 @@ def seat_gate_builder(tmp):
     for label, reply in (("BLOCKED", "BLOCKED: task 1 — after-1 failed three times: the import"),
                          ("BLOCKED after other text", "Tried twice.\n**BLOCKED:** the gate can't run"),
                          ("a one-line NEEDS:", "NEEDS: which of the two caches owns the key?"),
-                         ("a NEEDS: fix with its four parts", fix)):
+                         ("a NEEDS: fix with its four parts", fix),
+                         ("an UNWRITTEN report handed back whole (the harness refused its write)",
+                          "UNWRITTEN %s\n%s" % (report.replace("report-1", "report-2"), head))):
         code, out, err = stop(reply)
         check(f"builder stop: {label} lets the builder stop", code == 0 and not out and not err, err)
+    code, out, err = stop("UNWRITTEN " + report)
+    check("builder stop: an UNWRITTEN line with no report after it is sent back for the whole report",
+          sent_back(code, out, err, "carries the whole report"), err)
     code, out, err = stop("", payload=json.dumps({"agent_type": builder, "agent_id": "b1", "cwd": repo}))
     check("builder stop: no reply field at all (an older host) lets it stop", code == 0 and not out and not err, err)
     code, out, err = stop("I looked at some things", active=True)
@@ -2070,6 +2076,105 @@ def agent_gate_reads_the_dispatch(tmp):
     code, said, err = gate(allowed[0][1])
     check("dispatch: with no run open here any more, a dispatch for a closed run is refused", code == 2
           and "which is closed (abandoned)" in err, said)
+
+
+@part("main")
+def turn_end_reads_the_transcript(tmp):
+    # The Stop hook's wait reminder fired 29 times in one real project while only a background check ran: the Chair
+    # cleared the wait each time and was sent back at the next stop. Now the hook reads the session's own transcript
+    # (found by its session id under CLAUDE_CONFIG_DIR, as council run audit finds it): a background task the Chair
+    # started since the owner's last message, with no task-notification ending it, means the run waits on that task,
+    # not on the owner. And it reminds once per waiting stretch: a seat or a state change starts a new one.
+    with open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8") as f:
+        cmd = next(h["command"] for g in json.load(f)["hooks"]["Stop"] for h in g["hooks"]
+                   if "hooks/turn-end.sh" in h["command"])
+    sid = "sess-bg-0001"
+    config_dir = os.path.join(tmp, "claude-config")
+    log = os.path.join(config_dir, "projects", "C--work-tbg", sid + ".jsonl")
+    GIT_ENV["CLAUDE_CONFIG_DIR"] = config_dir
+    lines, n = [], [0]
+
+    def add(kind, content):
+        lines.append({"type": kind, "isSidechain": False, "sessionId": sid, "timestamp": "2026-12-08T10:00:00.000Z",
+                      "message": {"role": kind, "content": content}})
+        write(log, "".join(json.dumps(line) + "\n" for line in lines))
+
+    def call(name, given, result):
+        n[0] += 1
+        ident = "toolu_bg%03d" % n[0]
+        add("assistant", [{"type": "tool_use", "id": ident, "name": name, "input": given}])
+        add("user", [{"type": "tool_result", "tool_use_id": ident, "content": result}])
+        return ident
+
+    def said(code, out, err):
+        return f"exit {code} · stdout {out.strip()[:80]!r} · stderr {err.strip()[:300]}"
+
+    try:
+        repo = new_repo(tmp, "turn-end-transcript")
+        write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+        _, out, _ = council(repo, "run", "open", "council-review", session=sid)
+        run = out.splitlines()[-1]
+        valid_plan(run)
+        st = os.path.join(run, "session-state.md")
+
+        def waiting():
+            m = re.search(r"^waiting:[ \t]*(.*)$", open(st, encoding="utf-8").read(), re.MULTILINE)
+            return m.group(1).strip() if m else ""
+
+        add("user", "Run the checks, then tell me which to build first.")
+        bg = call("Bash", {"command": "npm test", "run_in_background": True},
+                  "Command running in background with ID: b1x2y3. Output is being written to: /tmp/b1x2y3.output")
+        add("assistant", [{"type": "text", "text": "The checks are running; I'll pick up when they finish."}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a turn that ends while its background check runs is no wait on the owner — nothing said, "
+              "nothing recorded", code == 0 and not out and not err and waiting() == "", said(code, out, err))
+        add("user", "<task-notification>\n<task-id>b1x2y3</task-id>\n<tool-use-id>%s</tool-use-id>\n<status>"
+                    "completed</status>\n<summary>Background command finished</summary>\n</task-notification>" % bg)
+        add("assistant", [{"type": "text", "text": "The checks passed. Which of the two should I build first?"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: once the task-notification ends that check, a stop with a question is a wait on the owner — "
+              "recorded, and the Chair sent back once", code == 2 and "now waits on the user" in err
+              and waiting() != "", said(code, out, err))
+        council(repo, "state", "waiting=", session=sid)
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: in the same waiting stretch (the Chair cleared the wait, nothing else changed) the hook says "
+              "nothing again and records nothing — at most once per stretch",
+              code == 0 and not out and not err and waiting() == "", said(code, out, err))
+        council(repo, "state", "phase=prepare", session=sid)
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a state change starts a new stretch, so the next stop for the owner is reminded again",
+              code == 2 and "now waits on the user" in err and waiting() != "", said(code, out, err))
+        council(repo, "state", "waiting=", session=sid)
+        add("user", "Go on with the reader.")
+        call("Agent", {"subagent_type": "Explore", "description": "look", "prompt": "find it"},
+             [{"type": "text", "text": "Async agent launched successfully.\nagentId: a1b2c3"}])
+        call("Monitor", {"command": "tail -f build.log", "description": "watch the build"}, "Monitor started")
+        council(repo, "state", "phase=work", session=sid)
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a background agent (its result says it went on alone) and a Monitor still out are waits on "
+              "the Chair's own tasks — nothing said, even in a new stretch", code == 0 and not err and waiting() == "",
+              said(code, out, err))
+        write(log, "\x00 not a transcript at all\n")
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a transcript it can't read changes nothing — the wait is recorded and reminded as before",
+              code == 2 and "now waits on the user" in err and waiting() != "", said(code, out, err))
+        council(repo, "state", "waiting=", session=sid)
+        os.remove(log)
+        lines.clear()
+        council(repo, "seat", "w1", "queued", session=sid)
+        _, _, seat_err = council(repo, "seat", "w1", "running", "agent=a9", session=sid)
+        status = next((line.split(":", 1)[1].strip() for line in seat_err.splitlines() if line.startswith("Status:")),
+                      "")
+        check("seat: the run's first dispatch prints the status card itself, under the line that says to pass it on",
+              status != "" and "the card is below: pass it on to the user in your reply" in seat_err, seat_err)
+        add("user", "Go.")
+        add("assistant", [{"type": "text", "text": "Here is where the run stands.\n\nStatus: " + status}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: the card the seat printed, passed on in the Chair's own text, is the card shown — the hook "
+              "does not send the Chair back for it, and the mark goes",
+              code == 0 and not err and not os.path.exists(os.path.join(run, "card-due")), said(code, out, err))
+    finally:
+        GIT_ENV.pop("CLAUDE_CONFIG_DIR", None)
 
 
 @part("main")

@@ -12,6 +12,7 @@ STATUSES = ("in-progress", "paused", "complete", "abandoned")
 PLANNED = ("build", "work", "judge", "challenge", "deliver", "learn")   # need a valid plan
 BLANK = " \t\n\v\f\r"
 BACKUP = "backup"        # restore=: a build outside git (the owner declined git init) copies files instead
+FILLED = "state: size recorded from the run plan at the owner's go: "   # council run audit reads this line
 
 
 def main(args: cli.Args, words: list[str]) -> int:
@@ -22,15 +23,38 @@ def main(args: cli.Args, words: list[str]) -> int:
         return 0
     try:
         note = _checked(run, words)
-        changed = state_write.change(run, _scoped(run, words), phase_note=note)
+        sized = _size_at_go(run, words)
+        changed = state_write.change(run, _scoped(run, words) + (["size=" + sized] if sized else []),
+                                     phase_note=note)
     except state_write.StateError as failure:
         raise cli.Refusal(str(failure)) from None
     cli.say("state: phase %s · %s · %s" % (changed.phase, changed.status, run.name))
+    if sized:
+        cli.say(FILLED + sized)
     if changed.waiting and changed.waiting != changed.waited:
         nudges.waiting_nudge(run, bool(args.value("run")))
     if "phase=work" in words and changed.phase == "work":
         _unbriefed(run)
     return 0
+
+
+def _size_at_go(run: Path, words: list[str]) -> str:
+    """The size and cost the owner approved, for a run whose state has no size yet, taken from its plan when the go
+    is recorded (a whole run's decision=, no size= beside it): '<size> — <n> seat(s), est. ~<k>k tokens (from the
+    run plan)', the form council run audit asks for; '' when a size is on record or the plan gives none."""
+    if not any(word.startswith("decision=") for word in words) or any(word.startswith(("size=", "task="))
+                                                                     for word in words) or resolve.field(run, "size") \
+            or resolve.field(run, "status") in ("complete", "abandoned"):
+        return ""                                       # a closed run's late ruling records only the ruling
+    from council.records import plan as run_plan       # only a go with no size on record reads the plan
+    rows = run_plan.keyed(run_plan.text(run))
+    size, tokens = rows.get(("run", "run", "size"), ""), run_plan.budget(run, "estimated-tokens")
+    if size not in ("solo", "squad", "full") or not tokens:
+        return ""
+    seats = sorted({ident for (kind, ident, field), value in rows.items() if kind == "seat" and field == "disposition"
+                    and value == "selected" and rows.get(("seat", ident, "role")) != "chair"})
+    return "%s — %d seat%s, est. ~%dk tokens (from the run plan)" % (
+        size, len(seats), "" if len(seats) == 1 else "s", (int(tokens) + 500) // 1000)
 
 
 def _unbriefed(run: Path) -> None:

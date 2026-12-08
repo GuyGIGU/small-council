@@ -89,6 +89,34 @@ All notable changes to this project are documented here. The format is based on
   read before the report is written; `council gates timed` and a build's close write the config
   through one writer (`config.put`).
 
+### Fixed
+- Fewer false alarms. The reminder at the end of a turn ("a seat is waiting…") no longer fires while
+  the main session waits on a task it started in the background, and it is said once per wait, not
+  at every turn: it comes back only when a seat or the run's state changes. If the conversation
+  can't be read, it reminds as before.
+- The run's size and cost are on record from your go: when you say yes and no size was written, the
+  helper takes it from the run plan (e.g. "squad — 3 seats, est. ~260k tokens") and says so. The
+  audit no longer fails a run for "no size before the first agent" when you were told the price.
+- At a run's first agent, the helper prints the status card itself and asks the main session to
+  pass it on to you as it stands; the audit counts that as the card shown.
+- An answer you give by clicking a choice on a question card counts as your word to go past the
+  agent limit, as a typed answer does.
+- The note that the memory file is over its size is said once per run, when the run opens, with
+  one line on how to trim it (`council memory tidy`, then your yes at the Learn step). It is no
+  longer repeated by `council status` and at close; `council doctor` still says it.
+- Merging main into your branch during a build is no longer flagged as "changed outside any round",
+  and what the merge brought in is not counted into the next task's changes.
+- The "a rule was removed" check looks only at rule files: CLAUDE.md, AGENTS.md and similar
+  agent-instruction files, and the pages of your project's book. A line removed from any other
+  document is no longer treated as a removed rule.
+- `council gates timed` takes a time with decimals (9.4) and rounds it up to whole minutes (10).
+- A builder whose report could not be written (the harness refused the write) now hands the report
+  back in its reply, as the other agents already did; the main session saves it and its round.
+  `council doctor permissions` and council-init now also offer rules for the council folder by its
+  full path and for the folder where builders keep their copies (`<tmp>/council-copies`), with both
+  as working folders, so builders working at the same time don't stop on a permission prompt.
+  `council doctor` names them when your settings lack them.
+
 ## [2.1.0] — 2026-11-20
 
 **In short:** the old expert-seat system is gone. Setup recruits no experts and writes no seat

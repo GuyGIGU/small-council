@@ -101,12 +101,34 @@ class DiffTest(unittest.TestCase):
 
 class ChecksTest(unittest.TestCase):
     def test_removals_a_test_file_an_assertion_and_a_rule_but_not_a_moved_one(self) -> None:
-        found = patch_checks.removals(diff.files(DIFF))
+        found = patch_checks.removals(diff.files(DIFF), frozenset({"docs/rules.md"}))
         self.assertEqual([(r.kind, r.path, r.line) for r in found], [
             ("test file", "tests/test_pay.py", 1), ("assertion", "src/pay.py", 4), ("rule", "docs/rules.md", 1)])
 
+    def test_a_rule_is_checked_only_in_the_projects_rule_files(self) -> None:
+        self.assertEqual([r.kind for r in patch_checks.removals(diff.files(DIFF))], ["test file", "assertion"])
+        for path in ("CLAUDE.md", "pkg/AGENTS.md", ".claude/rules/style.md", ".github/copilot-instructions.md",
+                     ".cursorrules"):
+            gone = [diff.File(path, False, False, [diff.Line(3, "- You must never push to main.")], [])]
+            self.assertEqual([r.kind for r in patch_checks.removals(gone)], ["rule"], path)
+        for path in ("Docs/roadmap.md", "Data/README.md", "notes.txt"):
+            gone = [diff.File(path, False, False, [diff.Line(3, "- We only ship what must ship.")], [])]
+            self.assertEqual(patch_checks.removals(gone), [], path)
+
+    def test_book_paths_are_the_pages_inside_the_code_root(self) -> None:
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".council").mkdir()
+            (root / ".council" / "council.config.md").write_text(
+                "# Council config\n\n## Book\n- design: Docs/Design.md\n", encoding="utf-8")
+            found = patch_checks.book_paths((root / ".council").as_posix(), str(root))
+            self.assertIn("docs/design.md", found)
+            self.assertFalse(any(path.startswith(".council/") or ".." in path for path in found), found)
+
     def test_unlisted_reads_the_file_or_the_test_name(self) -> None:
-        found = patch_checks.removals(diff.files(DIFF))
+        found = patch_checks.removals(diff.files(DIFF), frozenset({"docs/rules.md"}))
         self.assertEqual(len(patch_checks.unlisted(found, "none", True)), 3)
         left = patch_checks.unlisted(found, "test_pay.py moved to test_api.py; the rule in docs/rules.md", False)
         self.assertEqual([r.path for r in left], ["src/pay.py"])

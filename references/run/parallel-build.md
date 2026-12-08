@@ -45,7 +45,9 @@ refuses a task whose dependency is done but not joined, naming `council patch ap
    wave wrote or names is a clash, and each such file is recorded in the run (`copy.leaked`, which
    the report names). A clash changes nothing and names the files: `council copy drop task-<n>`,
    then build that task again after the wave, alone in the code root
-   (`council seat task-<n> queued`). A builder that stopped (`NEEDS:`, `BLOCKED:`) is handled as
+   (`council seat task-<n> queued`). An `UNWRITTEN <path>` reply (the harness refused the report's
+   write): save the rest there verbatim, then `council patch save <n>`, which saves the round from
+   the task's copy. A builder that stopped (`NEEDS:`, `BLOCKED:`) is handled as
    section 4 of the build page says, and never resumes in the copy it stopped in: recording its
    `NEEDS:` stop holds its edits in no round (`patches/T<n>-held.patch`) and drops the copy. Once the
    decision is on record, or the fix task is built and joined, the task resumes on the joined files:

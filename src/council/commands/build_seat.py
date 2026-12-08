@@ -284,8 +284,9 @@ def starts(run: Path, slug: str, state: str) -> bool:
 def unsaved(run: Path, task: int | None = None) -> tuple[patches.Round | None, str, list[str]]:
     """What the next round is diffed from (the run's last saved round in the code root or joined onto it, None before
     the first, and its tree; else the commit the run opened on) and the files on disk that differ from it, .council/
-    left out: [] when none do, or when either side can't be read. For a task whose seat has its own copy (D82), the
-    copy's files against its last round there, else the commit it was made at."""
+    left out: [] when none do, or when either side can't be read; in the code root, the files a merge made after the
+    last round brought in are left out too (merged.of_run). For a task whose seat has its own copy (D82), the copy's
+    files against its last round there, else the commit it was made at."""
     from council.commands import patch       # patch save's own start
     held = copies.of(run, "task-%d" % task) if task is not None else None
     if held:
@@ -302,7 +303,11 @@ def unsaved(run: Path, task: int | None = None) -> tuple[patches.Round | None, s
                          names=True)
     if code != 0:
         return last, start, []
-    return last, start, [name for name in data.decode("utf-8", "surrogateescape").split("\n") if name]
+    files = [name for name in data.decode("utf-8", "surrogateescape").split("\n") if name]
+    if not held:                              # what a merge brought in after the last round is no one's edit
+        from council.commands import merged
+        files = [name for name in files if name not in set(merged.of_run(run, top, last, now, files))]
+    return last, start, files
 
 
 def outside_round(run: Path, slug: str) -> list[str]:

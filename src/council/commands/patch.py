@@ -5,10 +5,11 @@ the edits no round holds off it into patches/T<n>-held.patch, and patch apply <t
 (patch_apply).
 
 save reads the round's report head (`<run>/report-<n>.md` unless another file is named), takes the round's diff
-(from the run's last saved round, else the commit the run opened on, to the files on disk now) and refuses the
-round — saving nothing — when the head can't be read, a fix gives no cause or one that hasn't earned a code
-change, a test, assertion or document rule went with no word in Removed, or it is a third fix round in the same
-files with no redesign. Otherwise it saves the patch, its record and the task's history, and names the files
+(from the run's last saved round, else the commit the run opened on, to the files on disk now; what a merge made
+after that round brought in is left out, merged.py) and refuses the round — saving nothing — when the head can't be
+read, a fix gives no cause or one that hasn't earned a code change, a test, assertion or rule (a line of CLAUDE.md,
+AGENTS.md or the book) went with no word in Removed, or it is a third fix round in the same files with no redesign.
+Otherwise it saves the patch, its record and the task's history, and names the files
 outside the task's slice and the lines that look like a workaround, as questions for the verifier. A second save by
 the builder now at work (rounds.same_dispatch) replaces the round it saved: same number, diffed from where it was.
 A task whose seat has its own copy (D82, council copy make) saves its round from the copy, diffed from the commit the
@@ -76,6 +77,7 @@ def save(run: Path, task: int, report: Path, base: str) -> int:
     tree = git.files_tree(top)
     if not tree:
         raise cli.Refusal("can't read the files in %s as a git tree — patch save needs the code root in git" % top)
+    start, apart = (start, []) if held or base else _merged_out(run, top, every, start, tree)
     data = round_diff(top, start, tree, "council patch save %d --base <rev>" % task)
     found = diff.files(data.decode("utf-8", "surrogateescape"))
     files = [file.path for file in found]
@@ -97,7 +99,20 @@ def save(run: Path, task: int, report: Path, base: str) -> int:
         cli.say("patch: round %d replaces the round %d this builder saved before (%s) — its seat has not been recorded "
                 "done since, so this is no fix round" % (one.round, again.round, again.at))
     patch_history.said(one, saved, story)
+    if apart:
+        cli.say("patch: %d file(s) a merge brought in after the last round are left out of this round: %s"
+                % (len(apart), ", ".join(apart[:8]) + (" …" if len(apart) > 8 else "")))
     return 0
+
+
+def _merged_out(run: Path, top: str, every: list[patches.Round], start: str, tree: str) -> tuple[str, list[str]]:
+    """The round's start with what a merge brought in after the last round already on it (merged.based), and those
+    files; (start, []) when no merge brought any."""
+    from council.commands import merged       # git log, only for a round in the code root
+    code, data = git.run(top, "diff", "--name-only", "--no-renames", start, tree, *git.between(), names=True)
+    files = [name for name in data.decode("utf-8", "surrogateescape").split("\n") if name] if code == 0 else []
+    apart = merged.of_run(run, top, since(run, every)[0], tree, files)
+    return merged.based(top, start, tree, apart), apart
 
 
 def _again(run: Path, task: int, every: list[patches.Round], earlier: list[patches.Round],
@@ -183,7 +198,9 @@ def _problems(run: Path, task: int, head: report_head.Head, earlier: list[patche
         out.append("the cause is %s: it hasn't earned a code change. Measure it first — a probe whose output "
                    "settles it (references/run/repair-loop.md, Unknowns) — then write state: REPRODUCED or "
                    "OBSERVED; or take the change out and return NEEDS: <question>" % head.state)
-    missing = patch_checks.unlisted(patch_checks.removals(found), head.removed, head.removed_none())
+    root = resolve.field(run, "code-root") or where.this_tree()
+    rules = patch_checks.book_paths(where.run_home(run), where.native(root)) if root not in ("", "-") else frozenset()
+    missing = patch_checks.unlisted(patch_checks.removals(found, rules), head.removed, head.removed_none())
     for item in missing[:10]:
         out.append("%s removed, and the head's Removed line doesn't name it: %s:%d %s" % (
             item.kind, item.path, item.line, item.name or gate_output.clip(item.text, 70)))

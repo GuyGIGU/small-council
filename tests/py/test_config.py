@@ -189,6 +189,19 @@ class EstimateTokensTest(unittest.TestCase):
         self.assertIsNone(config.estimate_tokens("9" * 400 + "k"))
 
 
+class MinutesTest(unittest.TestCase):
+    def test_a_part_minute_is_rounded_up(self) -> None:
+        self.assertEqual(config.minutes("9.4"), 10)
+        self.assertEqual(config.minutes("9.0"), 9)
+        self.assertEqual(config.minutes("2.5 min"), 3)
+        self.assertEqual(config.minutes("0.2"), 1)
+        self.assertEqual(config.minutes("25"), 25)
+
+    def test_what_is_no_time(self) -> None:
+        for raw in ("0.0", "1440.5", ".5", "5.", "1.2.3", "ten", ""):
+            self.assertIsNone(config.minutes(raw), raw)
+
+
 class RosterRowsTest(support.Scratch):
     def test_rows_as_the_helper_read_them(self) -> None:
         self.write(".council/council.config.md", "﻿# c\r\n## Roster\r\n"

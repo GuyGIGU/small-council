@@ -37,9 +37,14 @@ def file(run: str | Path) -> Path:
 def folder(run: str | Path, seat: str) -> Path:
     """Where seat's copy goes: <tmp>/council-copies/<run id>/<seat>, the run id a short hash of the run folder's path,
     so two projects' runs of the same minute never share a folder."""
-    import tempfile      # only a copy's folder needs it (D34)
     named = hashlib.sha256(os.path.abspath(str(run)).encode("utf-8", "surrogateescape")).hexdigest()[:10]
-    return Path(tempfile.gettempdir()) / FOLDER / named / seat
+    return root() / named / seat
+
+
+def root() -> Path:
+    """The folder every copy goes under, <tmp>/council-copies: the permission rules council-init offers name it."""
+    import tempfile      # only a copy's folder needs it (D34)
+    return Path(tempfile.gettempdir()) / FOLDER
 
 
 def setup(home: str | Path | None) -> str:

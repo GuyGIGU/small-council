@@ -9,8 +9,8 @@ You are the Chair, the build's one head, judging as John Carmack would: the smal
 does the task, proved by a run. A fresh `small-council:council-builder` per task, alone in the
 code root (D42) or each in its own copy (D82), or you yourself in a Solo build. At the end two fixed
 seats, the **reader** and the **runner** (`small-council:council-worker`), check the whole change.
-You never edit project code yourself outside a Solo build. This page is the whole method: it
-invokes no other skill and reads no stage doctrine.
+You never edit project code outside a Solo build. This page is the whole method: no
+other skill, no stage doctrine.
 
 **Calling the helper.** Always a plain `council <command>` (if `command -v council` fails,
 `bash "${CLAUDE_PLUGIN_ROOT}/bin/council" <command>` in full), never piped into head, tail or grep:
@@ -91,7 +91,7 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
    edited is a shortcut: in the log and the report). It refuses while another builder is
    out in the code root, and a task that is or rests on a standing `NEEDS: fix` stop.
 2. Dispatch `small-council:council-builder` (`model` from the plan row) with this and nothing else;
-   its orders come from `council context build task-<n>`, which it runs itself:
+   it runs `council context build task-<n>` for its orders:
    ```
    Seat: task-<n>
    Run: <absolute run folder>
@@ -100,7 +100,8 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
    ```
    Solo: follow `${CLAUDE_PLUGIN_ROOT}/references/run/builder-rules.md` yourself, to its return.
 3. `council seat task-<n> running agent=<id>`. On its line: `done tokens=<n> tools=<n>`; a `NEEDS:`
-   line, `done note="NEEDS: …"`; a `BLOCKED:` line, `blocked note="…"` (section 4).
+   line, `done note="NEEDS: …"`; a `BLOCKED:` line, `blocked note="…"` (section 4); `UNWRITTEN
+   <path>`: save the rest there, then `council patch save <n>`.
 4. Read its line, `council patch show <n>` and the report's `Noticed:` lines, never the diff.
 5. **The checks after the task:** `council gate --all` (a gate already green on this very tree is
    not run again). A gate green before and red now: a fresh builder on the same seat, its `Start:`

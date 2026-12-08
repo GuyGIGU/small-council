@@ -187,8 +187,9 @@ class NudgeTest(Spine):
     def said(self, when: str, named: bool = False, alert: bool = False) -> str:
         """What bin/council's status_nudge said."""
         at = " --run " + self.run.name if named or when == "close" else ""
-        if when == "dispatch":
-            return "council: first dispatch of this run — " + CARD % ("status", at, at) + "\n"
+        if when == "dispatch":     # then the card itself, council status's own text (checked below)
+            lead = "council: first dispatch of this run — " + CARD % ("status", at, at)
+            return lead + " — " + nudges.CARD_BELOW + "\n"
         said = "council: run closed — " + CARD % ("closing card", at, at)
         if alert:
             said += ("; then send the owner the line `council status --line%s` prints, once, with a PushNotification "
@@ -205,8 +206,13 @@ class NudgeTest(Spine):
         for when, named, alert, status in (("dispatch", False, False, "in-progress"), ("dispatch", True, False, "x"),
                                            ("close", False, True, "complete"), ("close", True, False, "x")):
             (self.run / "session-state.md").write_text(STATE.replace("in-progress", status))
-            self.assertEqual(self.python(when, named), self.said(when, named, alert), when)
+            said = self.python(when, named)
+            first, _, card = said.partition("\n")
+            self.assertEqual(first + "\n", self.said(when, named, alert), when)
+            self.assertEqual(any(line.startswith("Status: ") for line in card.splitlines()), when == "dispatch", said)
             self.assertEqual(nudges.card_due(self.run), when == "dispatch")
+            if when == "dispatch":     # the mark keeps the card's Status: words, for the turn-end hook
+                self.assertTrue(nudges.card_status(self.run) and nudges.card_status(self.run) in card, card)
             (self.run / "card-due").unlink() if when == "dispatch" else None
         (self.tmp / ".council" / "council.config.md").write_text("- notifications: off\n")
         (self.run / "session-state.md").write_text(STATE.replace("in-progress", "complete"))

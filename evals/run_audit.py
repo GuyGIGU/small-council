@@ -302,7 +302,14 @@ SIZE = "squad — 1 seat + 1 verifier, est. ~260k tokens"
 OPENED = {}
 
 
-def transcript_clean(path, run, sized="first", questions=1, as_opened=False):
+SEAT_CARD = ("seats: 0 of 3 done · still working: hunt\ncouncil: first dispatch of this run — show the user its status "
+             "now, once: hand the output of `council status --widget` to a show_widget tool, else relay `council "
+             "status` — and if the card fails to render, give that text and carry on — the card is below: pass it on "
+             "to the user in your reply, as it stands\nclean-project · Review · {name}\nStatus: Running. Working now: "
+             "Hunt. Stage: Doing the work (stage 3 of 7).\nNeeds you: nothing right now.")
+
+
+def transcript_clean(path, run, sized="first", questions=1, as_opened=False, card="widget"):
     """The Chair who does what the method says: the size and cost recorded before the first dispatch (sized="late":
     after it), the card at that dispatch and after close, and `questions` AskUserQuestion calls at Deliver (one:
     the rulings as one question). as_opened: run open's result is its real output, advisory lines and all, and
@@ -315,14 +322,23 @@ def transcript_clean(path, run, sized="first", questions=1, as_opened=False):
                                                OPENED[run.name] if as_opened else str(run))
     if sized == "first":
         log.bash('council state size="%s"' % SIZE, "state: size recorded")
+    elif sized in ("go", "go-no-plan"):     # the owner's go recorded; the helper fills the empty size from the plan
+        log.bash('council state decision="yes, go ahead"', "state: phase convene · in-progress · %s%s" % (
+            run.name, "\nstate: size recorded from the run plan at the owner's go: " + SIZE if sized == "go" else ""))
     log.bash("council gate tests -- true", "gate tests: pass (exit 0, 0s)")
     log.call("Agent", {"subagent_type": "small-council:council-worker", "description": "Hunt", "prompt": "orders",
                        "run_in_background": True}, "Async agent launched. agentId: a1b2c3d4e5f6a7b8c")
-    log.bash("council seat hunt running agent=a1b2c3d4e5f6a7b8c",
-             "seats: 0 of 3 done · still working: hunt\ncouncil: first dispatch of this run — show the user its "
-             "status now, once: hand the output of `council status --widget` to a show_widget tool, else relay `council status`")
-    log.bash("council status --widget", "<div>status card</div>")
-    log.call("mcp__visualize__show_widget", {"widget_code": "<div>status card</div>"}, "shown")
+    if card == "widget":
+        log.bash("council seat hunt running agent=a1b2c3d4e5f6a7b8c",
+                 "seats: 0 of 3 done · still working: hunt\ncouncil: first dispatch of this run — show the user its "
+                 "status now, once: hand the output of `council status --widget` to a show_widget tool, else relay "
+                 "`council status`")
+        log.bash("council status --widget", "<div>status card</div>")
+        log.call("mcp__visualize__show_widget", {"widget_code": "<div>status card</div>"}, "shown")
+    else:                       # the card council seat printed at the first dispatch, passed on or not
+        log.bash("council seat hunt running agent=a1b2c3d4e5f6a7b8c", SEAT_CARD.format(name=run.name))
+        log.text("The hunt is out.\n\n**Status:** Running. Working now: Hunt. Stage: Doing the work (stage 3 of 7)."
+                 if card == "seat" else "The hunt is out; I'll report when it's back.")
     if sized == "late":
         log.bash('council state size="%s"' % SIZE, "state: size recorded")
     if not as_opened:
@@ -479,9 +495,12 @@ with tempfile.TemporaryDirectory(prefix="council-audit-") as temporary:
     steps_log = base / "steps"
     if run2 is not None:
         transcript_clean(log2, run2)
-        for name, sized, questions in (("late", "late", 1), ("asked-twice", "first", 2), ("silent", "first", 0)):
+        for name, sized, questions in (("late", "late", 1), ("asked-twice", "first", 2), ("silent", "first", 0),
+                                       ("go", "go", 1), ("go-no-plan", "go-no-plan", 1)):
             transcript_clean(steps_log / (name + ".jsonl"), run2, sized=sized, questions=questions)
         transcript_clean(steps_log / "as-opened.jsonl", run2, as_opened=True)
+        for name in ("seat", "seat-kept"):
+            transcript_clean(steps_log / ("card-" + name + ".jsonl"), run2, card=name)
         silent = [json.loads(line) for line in log2.read_text(encoding="utf-8").splitlines()]
         for line in silent:                             # the same Chair, who passes on none of the status text
             for block in line["message"]["content"] if isinstance(line["message"]["content"], list) else []:
@@ -587,6 +606,23 @@ with tempfile.TemporaryDirectory(prefix="council-audit-") as temporary:
         verdict, words = item(out, "Size and cost before the first dispatch")
         check("size and cost: recorded only after the first agent went out FAILs, naming both times",
               code == 1 and verdict == "FAIL" and "before the run's size and cost were recorded at" in words, words)
+        verdict, words = item(council(repo, "run", "audit", "--transcript", str(steps_log / "go.jsonl"))[1],
+                              "Size and cost before the first dispatch")
+        check("size and cost: the owner's go recorded before the first agent (council state decision=…), whose output "
+              "says the helper filled the size from the plan, counts as recorded before the dispatch",
+              verdict == "pass" and "before the first agent went out" in words, words)
+        verdict, words = item(council(repo, "run", "audit", "--transcript", str(steps_log / "go-no-plan.jsonl"))[1],
+                              "Size and cost before the first dispatch")
+        check("size and cost: a go that filled no size (its output says none was recorded) is no size on record — "
+              "the state's size alone is a warning", verdict == "warn", words)
+        verdict, words = item(council(repo, "run", "audit", "--transcript", str(steps_log / "card-seat.jsonl"))[1],
+                              "Status card at the first dispatch")
+        check("status card: the card council seat printed at the first dispatch, passed on in the Chair's next text, "
+              "is the card shown — as a relayed council status is", verdict == "pass", words)
+        verdict, words = item(council(repo, "run", "audit", "--transcript",
+                                      str(steps_log / "card-seat-kept.jsonl"))[1], "Status card at the first dispatch")
+        check("status card: a card the seat printed and the Chair kept to itself is not shown — FAIL",
+              verdict == "FAIL" and "not shown" in words, words)
         code, out, err = council(repo, "run", "audit", "--transcript", str(steps_log / "asked-twice.jsonl"))
         verdict, words = item(out, "Rulings as one question")
         check("rulings: two AskUserQuestion calls between Deliver and the close FAIL, counting them",
@@ -1026,7 +1062,7 @@ with tempfile.TemporaryDirectory(prefix="council-audit-") as temporary:
                                                             (stamp(400), "run.closed", "run", "complete", "agent_runs=4")])
     write(capped / "run-plan.tsv", "kind\tid\tfield\tvalue\treason\nbudget\trun\tagent-cap\t3\t-\n")
     write(capped / "cap-allowances.tsv", "at\tused\tn\tuntil\tsaid\n2026-10-10T13:03:00Z\t3\t2\t5\tyes, two more\n")
-    for name, asked in (("go-asked", True), ("go-assumed", False)):
+    for name, asked in (("go-asked", True), ("go-assumed", False), ("go-on-a-card", "card")):
         log = Transcript("session-multi", t0)
         log.prompt("review it")
         log.at(t0 + timedelta(seconds=9)).bash("council run open council-review", str(capped))
@@ -1035,14 +1071,18 @@ with tempfile.TemporaryDirectory(prefix="council-audit-") as temporary:
                  "PreToolUse:Agent hook error: Small Council: run x has used 3 of its 3 agent runs. No new agents until "
                  "the user says go.", error=True)
         log.text("The run is at its cap of 3. Continue, and for how many more?")
-        if asked:
+        if asked == "card":     # the owner answers a question card: a tool result, and their own words all the same
+            log.call("AskUserQuestion", {"questions": [{"question": "Two more agents?"}]},
+                     'User has answered your questions: "Two more agents?"="yes, two more".')
+        elif asked:
             log.prompt("yes, two more")
         log.bash('council cap allow 2 --user-said "yes, two more"', "cap: the user's go is on record")
         log.at(t0 + timedelta(seconds=399)).bash("council run close", "closed %s — complete" % capped.name)
         log.save(base / "multi" / (name + ".jsonl"))
         out = council(base, "run", "audit", "--run", str(capped), "--transcript", str(base / "multi" / (name + ".jsonl")))[1]
         verdict, words = item(out, "The user's go past the cap")
-        check("cap go: a go %s" % ("after the user's own message passes" if asked else
+        check("cap go: a go %s" % ("answered on a question card (AskUserQuestion) passes: the answer is the owner's "
+                                   "message" if asked == "card" else "after the user's own message passes" if asked else
                                    "with no message from the user after the stop warns that it is the Chair's only"),
               (verdict, "on the Chair's record only" in words) == (("pass", False) if asked else ("warn", True)),
               [verdict, words])

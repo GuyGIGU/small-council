@@ -80,6 +80,7 @@ def main(args: cli.Args, words: list[str]) -> int:
     name, note = run.rsplit("/", 1)[1], memory.size_note(home)
     if note:
         cli.warn("council: " + note)
+        cli.warn("council: " + memory.TRIM)
     if existing:
         cli.warn("council: another run is in progress on this working tree — pass --run %s to every command for this "
                  "one" % name)

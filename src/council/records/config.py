@@ -286,9 +286,9 @@ MAX_MINUTES = 1440                               # a day: the longest the checks
 
 
 def minutes(raw: str) -> int | None:
-    """A checks' time as written ('25', '25 min', '25 minutes'): a whole number of minutes from 1 to 1440, else None."""
-    found = re.fullmatch(r"([0-9]{1,12})[ \t]*(?:min|mins|minute|minutes)?", raw.strip(" \t"))
-    number = int(found.group(1)) if found else 0
+    """A checks' time as written ('25', '9.4', '25 min'): minutes from 1 to 1440, a part one rounded up; else None."""
+    found = re.fullmatch(r"([0-9]{1,12})(?:\.([0-9]{1,9}))?[ \t]*(?:min|mins|minute|minutes)?", raw.strip(" \t"))
+    number = int(found.group(1)) + bool((found.group(2) or "").strip("0")) if found else 0
     return number if 1 <= number <= MAX_MINUTES else None
 
 

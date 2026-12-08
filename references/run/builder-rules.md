@@ -79,8 +79,8 @@ Redesign: <what the design changes, and why the patches failed>      (a third fi
 
 - `Cause:` is `none` only on a task's first build; every later round is a fix and names its cause.
 - `council patch save` refuses a missing or misordered head, a fix with no cause or one that is
-  not `OBSERVED` or `REPRODUCED`, a removed test, assertion or document rule the Removed line does
-  not name, and a third fix round in the same files without `Redesign:` and the owner's go. A file
+  not `OBSERVED` or `REPRODUCED`, a removed test, assertion or rule (CLAUDE.md, AGENTS.md, the
+  book) the Removed line does not name, and a third fix round in the same files without `Redesign:` and the owner's go. A file
   outside your slice and a line that looks like a workaround are questions for the check at the
   end, never refusals: some are right.
 - In the prose, after a blank line below the head: a `Noticed:` line for each true thing you found
