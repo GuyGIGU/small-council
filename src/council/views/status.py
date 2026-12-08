@@ -28,7 +28,7 @@ from council.records import config, memory, paths
 from council.records import events as event_stream
 from council.records.cells import clean
 from council.records.gates import kind as gate_kind    # one rule for every view: a proof fails first, a probe dry-runs
-from council.views import snapshot
+from council.views import snapshot, status_pace
 from council.views.status_card import notification_line, text, widget
 from council.views.status_closing import closing_of
 from council.views.status_names import check_name, seat_name
@@ -245,6 +245,7 @@ def interpret(snap: Snap, now: datetime | None = None, quiet_minutes: int = QUIE
     attention.sort(key=lambda a: -a["severity"])
     progress = progress_of(snap, checks)
     progress["next"] = run.get("next") if open_run else ""
+    progress["build"] = status_pace.left(snap, home if home is not None else run_path.parent.parent, open_run, phase)
     items, source = recent_of(snap, now, recent)
     opened, state = local_moment(run.get("opened")), state_of(snap, flow, phase, progress["working"])
     return {

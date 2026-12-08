@@ -139,6 +139,11 @@
    "longest": 19,
    "longest_name": "_add"
   },
+  "src/council/commands/build_pace.py": {
+   "lines": 92,
+   "longest": 22,
+   "longest_name": "record"
+  },
   "src/council/commands/build_seat.py": {
    "lines": 244,
    "longest": 19,
@@ -280,7 +285,7 @@
    "longest_name": "said"
   },
   "src/council/commands/gate_list.py": {
-   "lines": 76,
+   "lines": 75,
    "longest": 21,
    "longest_name": "main"
   },
@@ -505,7 +510,7 @@
    "longest_name": "check_round"
   },
   "src/council/commands/run_close.py": {
-   "lines": 120,
+   "lines": 125,
    "longest": 42,
    "longest_name": "main"
   },
@@ -645,7 +650,7 @@
    "longest_name": "undelivered"
   },
   "src/council/records/config.py": {
-   "lines": 481,
+   "lines": 492,
    "longest": 26,
    "longest_name": "with_pref"
   },
@@ -880,12 +885,12 @@
    "longest_name": "claim_index_stale"
   },
   "src/council/views/status.py": {
-   "lines": 425,
-   "longest": 46,
+   "lines": 426,
+   "longest": 47,
    "longest_name": "interpret"
   },
   "src/council/views/status_card.py": {
-   "lines": 275,
+   "lines": 279,
    "longest": 47,
    "longest_name": "text"
   },
@@ -899,13 +904,18 @@
    "longest": 10,
    "longest_name": "seat_name"
   },
+  "src/council/views/status_pace.py": {
+   "lines": 33,
+   "longest": 13,
+   "longest_name": "left"
+  },
   "src/council/views/status_usage.py": {
    "lines": 165,
    "longest": 39,
    "longest_name": "usage_of"
   },
   "src/council/views/words.py": {
-   "lines": 60,
+   "lines": 68,
    "longest": 10,
    "longest_name": "span"
   }

@@ -10,7 +10,7 @@ from typing import Any
 from council.clock import utc_moment
 from council.records.cells import clean
 from council.views.status_names import check_name
-from council.views.words import clock, listing, plural
+from council.views.words import clock, duration, listing, plural
 
 Status = Any            # a reading, as status.interpret returns it
 OLD_SNAPSHOT_MINUTES = 60  # a widget older than this tells the viewer to ask for a new one
@@ -85,7 +85,11 @@ def notification_line(status: Status) -> str:
     line = "{} council: {}".format(run["project"] or "Project", message)
     line = re.sub(r"\s+", " ", clean(line))
     line = re.sub(r"[`*_#\[\]<>]", "", line).strip()
-    return line if len(line) < 200 else line[:196].rstrip() + "..."
+    build = status["progress"].get("build")
+    more = " · task {} of {} done · about {} left".format(build["done"], build["total"], duration(build["minutes"])) \
+        if build else ""                            # a build's progress and the time left (D81), never cut off
+    room = 200 - len(more)
+    return (line if len(line) < room else line[:room - 4].rstrip() + "...") + more
 
 
 # --- the chat widget ------------------------------------------------------------------------------------------

@@ -6,11 +6,46 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Before you update
+- **A build already open keeps its old brief.** Its reader and runner would not get your request's
+  parts. Finish it as it started, or close it paused (`council run close --status paused`) and start
+  it again to have your own words checked part by part.
+
 ### Removed
 - Leftovers of the old seat system that nothing called after 2.1.0: the reference-title check
   (`ref_title` and its two normalisers), the plan's verifier-role lookup (`is_verifier`), and the
   war room's round-2 file name in a done seat's missing-file check. The release script's label for
   `references/` names watch lists instead of doctrine and seat docs. No behaviour changes.
+- The post-game question at the end of every build, and the build log's `Post-game:` line (D80): a
+  build now checks your own words itself. `/council-postgame` stays for work built outside the
+  council, or whenever you ask for one.
+
+### Added
+- A build checks what you asked for, not only its plan (D80). Before it starts, your request is split
+  into numbered parts, each in your exact words, kept in the build log's new "Your request" table.
+  The two agents that check the finished build say of each part whether it was built, partly built
+  or not, and the main session checks each answer itself. A part the plan meant to cover but the
+  build missed is fixed in the build's one fix round, without asking; a part no plan task covered
+  is never built without you, and comes to you as a decision. The report's "Works now" and "Does
+  not work" speak in your parts: *You asked "…" → built / partly / not*.
+- Honest prices, measured on your own builds (D81). When a build closes complete, the helper
+  measures what each task's builders used and how long each task took, and writes the middle
+  figures into your config: `builder=` on the `- estimates:` line (your other figures kept) and a
+  new `- tasks take: <n> min` line. The close says it in one line, e.g. "the next build's quote uses
+  about 240k tokens and 22 minutes a task, measured on this build". Nothing is written when nothing
+  was measured, or when a build is paused or stopped.
+- How long, and how far along (D81). `council status --line` now adds, during a build, "task 3 of 14
+  done · about 5.5 hours left", and the main session tells you that line after each task.
+
+### Changed
+- A build's quote names the model each agent runs on — the builders on your config's `builder=`
+  model, said by name when it is the session's own — and recommends `builder=opus` when the
+  builders would run on Fable. Its time is per task (your measured minutes, or 25 a task until a
+  build is measured), plus the checks and about 15 minutes for the final check, said in hours past
+  90 minutes. `/council`'s one question before the build names the builders' model too.
+- The build report's picture step and its rules now live in `references/run/build-receipt.md`,
+  read before the report is written; `council gates timed` and a build's close write the config
+  through one writer (`config.put`).
 
 ## [2.1.0] — 2026-11-20
 

@@ -225,6 +225,37 @@ check("build brief (D56): the build's reader and runner get the review's brief w
                                                                              "break that behaviour on purpose",
                                                                              "STAYED GREEN"))
       and "Neither\nseat reads the builders' reports" in read("references", "templates", "build-brief.md"))
+build_block = read("references", "templates", "build-brief.md")
+check("build brief (D80): the build's pair also checks the owner's own words — a Parts line for the Chair to fill "
+      "(none in fix mode), and each part's verdict on its index line in the post-game's form, beside the items",
+      "Parts: <the request's numbered parts" in build_block and "none — fix mode" in build_block
+      and "`<n> · <MET | PARTLY MET | NOT MET | CAN'T TELL> · part <#> · <path:line> · <title>`" in build_block
+      and "<MET | PARTLY MET | NOT MET | CAN'T TELL>" in postgame_block
+      and build_block.index("Parts: <") < build_block.index("[BUILD_RUNNER]"))
+impl_flat, log_flat, receipt_flat = flat(skill["council-implement"]), flat(build_log), flat(build_receipt)
+check("build (D80): the parts are split by council-postgame's rule into the log's Your request table, the brief's "
+      "Parts line comes from it, a part below MET is checked like an item — lost in building a confirmed item, lost "
+      "in planning one of Your decisions — and the report speaks in the parts",
+      "## Your request" in build_log and "| Part | You asked | Verdict | How it was shown |" in build_log
+      and "council-postgame's rule (`skills/council-postgame/SKILL.md`, section 2, step 3)" in log_flat
+      and "the Parts line from the log's table" in impl_flat and "each part below MET" in impl_flat
+      and "(lost in building)" in impl_flat and "never built without the owner (lost in planning)" in impl_flat
+      and 'You asked "…" → built' in impl_flat and "*→ partly* or *→ not*" in impl_flat
+      and 'You asked "<quote>" → built' in receipt_flat)
+check("build (D80): no post-game question at the end of a build, no log line recording one, and the loop's page "
+      "names none; the post-game stays for work built outside the council or when the owner asks",
+      "council-postgame?" not in skill["council-implement"] and "Post-game:" not in build_log
+      and "Post-game: offered" not in skill["council-implement"] and "Want a post-game?" not in build_receipt
+      and "A build offers no post-game (D80)" in receipt_flat and "post-game question" not in skill["council"]
+      and "work built outside the council, or when the owner asks" in flat(skill["council-postgame"]))
+check("build quote (D81): names each agent's model (inherit said as the session's model, Fable builders with "
+      "builder=opus recommended), prices time from `- tasks take:` with 25 minutes as a default until measured, and "
+      "tells the owner the status line after each task; the loop's question names the builders' model",
+      "Name each agent's model" in impl_flat and "`inherit` is the session's model, by name" in impl_flat
+      and "recommend `builder=opus`" in impl_flat and "`- tasks take:` (else 25 minutes, a default until measured)"
+      in impl_flat and "past 90 minutes, in hours" in impl_flat and "`council status --line`'s line" in impl_flat
+      and "the builders on <model>" in flat(skill["council"])
+      and "- tasks take:" in read("references", "templates", "council.config.md"))
 resume_doc = read("references", "run", "resume.md")
 check("resume.md: resuming a run records this session as its driver (council run resume), and a run from before 2.0 "
       "is closed paused and started again, its record still readable (D77)",
@@ -407,18 +438,18 @@ for label, text, needles in [
                     "behaviour lines", "council-implement"]),
     ("implement", impl, ["fix mode", "clean-context diagnosis", "council gate --all", "`council restore point`",
                          "`council restore show`", "small-council:council-verifier", "small-council:council-worker",
-                         "`council run open council-implement`", "Start:", "## Converge", "Post-game:",
+                         "`council run open council-implement`", "Start:", "## Converge", "## Your request",
                          "NOTHING WAS CHECKED", "## Shortcuts and concessions", "**Works now**", "**Does not work**",
                          "**Your decisions**", "**Not proved**", "**Noted for later**", "**Cost**", "**Undo**",
                          "build-receipt.md", "build-log.md", 'skip="blocked: task <n>"',
                          "Checked by machine", "guardrails.md", "council check", "gates/baseline/",
                          "older Gates layout", "`council book note", "verify-self.md", "`council gates timed",
-                         "before-<n>.png", "references/run/builder-rules.md"]),
-    ("build-receipt", build_receipt, ["council-postgame", "No commit, push or PR question while anything is left open",
+                         "references/run/builder-rules.md"]),
+    ("build-receipt", build_receipt, ["before-<n>.png", "No commit, push or PR question while anything is left open",
                                       "**No second pass** (D11)", "Works now", "Does not work", "Undo",
                                       "Not proved", "Checked by machine", "guardrails.md",
                                       "## What follows the report"]),
-    ("build-log", build_log, ["Notes for later tasks", "## Shortcuts and concessions", "## Converge", "Post-game:",
+    ("build-log", build_log, ["Notes for later tasks", "## Shortcuts and concessions", "## Converge", "## Your request",
                               "Ruling:", "left on the user's ruling", "Restore point:"]),
     ("research", research, ["`council run open council-research`", "designer-2", "Fork:", "verify-self.md",
                             "synthesis.md", "`council evidence check`", "Confidence:", "At most one question",

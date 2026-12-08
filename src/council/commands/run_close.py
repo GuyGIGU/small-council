@@ -106,7 +106,7 @@ def _finished(run: Path, lost: str) -> list:
 
 
 def _complete(run: Path, home: str) -> str:
-    """A complete close's warnings, request and build log: the warning codes."""
+    """A complete close's warnings, request and build log, and a build's measured pace: the warning codes."""
     found = closing.warnings(run)
     for _, line in found:
         cli.warn("council: " + line)
@@ -116,5 +116,10 @@ def _complete(run: Path, home: str) -> str:
     log = closing.build_log(run, home) if mode == "council-implement" else ""
     if log:
         cli.warn("council: " + log)
+    if mode == "council-implement":
+        from council.commands import build_pace           # a build's close alone measures its tasks (D81)
+        pace = build_pace.record(run, home)
+        if pace:
+            cli.say(pace)
     return ",".join(code for code, _ in found)
 

@@ -1,12 +1,17 @@
 # What follows a build's report
 
-council-implement's Chair reads this file at Deliver, once the report is written
-(`skills/council-implement/SKILL.md`, section 6): how open items close, the order of the commit,
-push and PR questions, and when to offer a post-game or a review. Nothing here applies before
-Deliver. Since 2026-11-19 the report of the redesign's section 8 (Works now, Does not work, Your
-decisions, Not proved, Noted for later, Cost, Undo) replaces the eight-line receipt this file used
-to hold (D58); its rules stand where the report keeps them:
+council-implement's Chair reads this file at Deliver, before the report is written
+(`skills/council-implement/SKILL.md`, section 6, step 1): the report's rules, its pictures, how
+open items close, the order of the commit, push and PR questions, and when to offer a review.
+Nothing here applies before Deliver. Since 2026-11-19 the report of the redesign's section 8 (Works
+now, Does not work, Your decisions, Not proved, Noted for later, Cost, Undo) replaces the
+eight-line receipt this file used to hold (D58); its rules stand where the report keeps them:
 
+- Works now and Does not work speak in the parts of the owner's request (D80; the log's
+  `## Your request`): *You asked "<quote>" → built*, and how it was shown, under Works now; *→
+  partly* and *→ not* under Does not work, each with what the owner would notice. A part lost in
+  planning (no task covered it) is also one of Your decisions: building it is a follow-up on the
+  owner's word. Fix mode has no parts: each behaviour line and how it was shown.
 - A task that is partly met or blocked is never counted as working: it goes under Does not work,
   with what the owner would notice. A task stopped by the repair limit is blocked.
 - A red mandatory gate or a known regression is never hidden behind a clean Works now.
@@ -19,6 +24,14 @@ to hold (D58); its rules stand where the report keeps them:
   fix whose only proof was a throwaway command. Each is one of Your decisions, and goes in the log's
   `## Shortcuts and concessions`. A guardrails task's both-ways proof
   (`${CLAUDE_PLUGIN_ROOT}/references/guardrails.md`) is evidence, not a shortcut.
+- The Undo line's commands are never run without the owner's word.
+
+### Pictures
+
+A behaviour line the owner can see on screen: start the old and the new end (the runner's clones)
+where the project can be started, take a picture of each with the session's browser or screenshot
+tool, save them as `<run>/pictures/before-<n>.png` and `after-<n>.png`, and link them under Works
+now. No way to start it or no picture tool: Not proved says so.
 
 ## What follows the report
 
@@ -41,7 +54,7 @@ user ruled on it.
 ### Commit, push and PR
 
 Commit, push and PR stay questions under either setting: ask them last, on their own, once the reader and the
-runner (a post-game's verifier too) are back, never beside a fix question, and in this order:
+runner are back, never beside a fix question, and in this order:
 1. **The freeze:** `council pushes` reads the config's `- pushes:` line (missing means `on`). Under
    `off`, or `off until <date>` before that date, the freeze holds push and PR only: commit as
    authorized, record the commit in the log, and stop; the report's Works now ends with the
@@ -53,26 +66,10 @@ runner (a post-game's verifier too) are back, never beside a fix question, and i
    line), in the owner's terms; print `<run>/pr-body.md` for the user's edit or OK. The PR question comes only
    after that OK.
 
-### The post-game and review offers
+### The review offer
 
-Then **offer a post-game when the log shows one is worthwhile**
-— at least one of:
-1. the check at the end found a behaviour line partly met or not met, or the log has a follow-up;
-2. the build hit trouble: a blocked task, a clean-context diagnosis, a fix round, or a
-   mandatory gate red at the end that was green at baseline;
-3. the build left the plan: a material change of approach, plan-named code that no longer exists,
-   or a task merged, split or skipped;
-4. the request moved: the request file gained words after the plan, or the user ruled on scope
-   mid-build;
-5. it was big or long: 8 or more tasks, or resumed after a compaction or in a new session;
-6. it's the second fix pass on the same request.
+A build offers no post-game (D80): it has checked the owner's own words already, part by part, and
+the report says how each part stands. The post-game stays for work built outside the council, or
+when the owner asks for one.
 
-Never after a fix pass that met every finding with no follow-ups, when the user already declined one
-for this request (a log's `Post-game:` line), or when a post-game for this request is newer than this
-log. The offer is one line, and it runs only on a yes: *"Want a post-game? It checks what we built
-against your original request, word for word, and lists anything left to do — about ~<k>k tokens, 1
-checker."* Record the answer as the log's last line. On a yes, finish Learn and close this run first
-(`council run open` refuses a second run on the tree), then start council-postgame.
-
-Then offer a council review of the "Ready for review" files — after the post-game, when both are
-offered; a Squad is usually right.
+Then offer a council review of the "Ready for review" files; a Squad is usually right.

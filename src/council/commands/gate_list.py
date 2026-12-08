@@ -8,7 +8,7 @@ import re
 
 from council import clock
 from council.commands import cli
-from council.records import config, gate_notes, gate_table, paths
+from council.records import config, gate_notes, gate_table
 from council.records import home as where
 
 TIMED = ("usage: council gates timed <minutes> — the minutes the project's checks took, a whole number from 1 "
@@ -49,9 +49,8 @@ def timed(words: list[str]) -> int:
         raise cli.Refusal("no %s at %s — %s" % (config.NAME, home, where.NO_SETUP))
     taken, date = int(words[0]), clock.now_date()
     try:
-        data = config.with_pref(settings.read_bytes(), config.CHECKS_TAKE, "%d min (measured %s)" % (taken, date),
-                                after="gate time limit", at_end=True)
-        paths.atomic_write(settings, data, ".config-", keep_mode=True)
+        config.put(home, config.CHECKS_TAKE, "%d min (measured %s)" % (taken, date), after="gate time limit",
+                   at_end=True)
     except OSError:
         raise cli.Refusal("couldn't write %s/%s" % (home, config.NAME)) from None
     cli.say(took(taken, date))

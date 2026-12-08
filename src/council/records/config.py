@@ -144,6 +144,14 @@ def with_pref(data: bytes, key: str, value: str, after: str = "", at_end: bool =
     return b"".join(record + b"\n" for record in out)
 
 
+def put(home: str | Path, key: str, value: str, after: str = "", at_end: bool = False) -> None:
+    """The config on disk with `- <key>: <value>` written by with_pref, through paths.atomic_write: council gates
+    timed's checks time and a build close's measured figures (D81). OSError when it can't be read or written."""
+    settings = path(home)
+    data = with_pref(settings.read_bytes(), key, value, after=after, at_end=at_end)
+    paths.atomic_write(settings, data, ".config-", keep_mode=True)
+
+
 def _key_of(line: bytes) -> str:
     """The key of a `- key:` line, as pref_of reads it ('' for any other line)."""
     found = pref_of(line.decode("latin-1"))
@@ -273,6 +281,7 @@ def gate_time_limit(home: str | Path) -> tuple[int | None, str]:
 
 
 CHECKS_TAKE = "checks take"
+TASKS_TAKE = "tasks take"                        # a build task's minutes, measured at a build's close (D81)
 MAX_MINUTES = 1440                               # a day: the longest the checks' time is taken to be
 
 
@@ -283,19 +292,20 @@ def minutes(raw: str) -> int | None:
     return number if 1 <= number <= MAX_MINUTES else None
 
 
-def checks_take(home: str | Path | None) -> int | None:
+def checks_take(home: str | Path | None, key: str = CHECKS_TAKE) -> int | None:
     """`- checks take: <n> min (measured <date>)`, the minutes a review's runner measured its checks at (written by
-    council gates timed); None with no line — not measured yet — or (said once on stderr) one it can't read."""
-    found = pref(home, CHECKS_TAKE)
+    council gates timed), or with TASKS_TAKE `- tasks take:`, a build task's (written by a build's close, D81); None
+    with no line — not measured yet — or (said once on stderr) one it can't read."""
+    found = pref(home, key)
     value = minutes(found.value) if found else None
     if found and value is None:
         unread(found, "no time (not measured yet)")
     return value
 
 
-def checks_measured(home: str | Path | None) -> str:
-    """The date in the `- checks take:` line's `(measured <date>)` note, as written; '' with none."""
-    found = pref(home, CHECKS_TAKE)
+def checks_measured(home: str | Path | None, key: str = CHECKS_TAKE) -> str:
+    """The date in the `- checks take:` (or key's) line's `(measured <date>)` note, as written; '' with none."""
+    found = pref(home, key)
     lines = _lines(home)
     said = re.search(r"\(measured[ \t]+([^()]*?)[ \t]*\)", lines[found.line - 1]) if found else None
     return said.group(1) if said else ""
@@ -461,6 +471,7 @@ SETTINGS: dict[str, tuple[str, Callable[[str], bool]]] = {
                   "converge= are still read and price nothing)", _estimates_read),
     "gate time limit": ("a time, such as 90, 15m or 2 hours", lambda value: limit_seconds(value) is not None),
     CHECKS_TAKE: ("a whole number of minutes from 1 to 1440, such as 25 min", lambda value: minutes(value) is not None),
+    TASKS_TAKE: ("a whole number of minutes from 1 to 1440, such as 25 min", lambda value: minutes(value) is not None),
     "guardrails": ("declined", _one_of("declined")),
     "memory budget": ("a size from 1 to 1024 KB, such as 25 KB", lambda value: memory_kb(value) is not None),
 }

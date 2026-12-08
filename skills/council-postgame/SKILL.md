@@ -25,9 +25,10 @@ redirect to a file and read that.
 
 ## 1. Convene
 
-1. **When it runs.** council-implement offers it at the end when the work needs one; it runs only on
-   a yes. /council-postgame starts it directly. When the owner just asks "did we build what I
-   asked?", "are we done?" or "what's left?", propose it in one line — what it checks, about 500k
+1. **When it runs.** A council build checks the owner's words itself and offers none (D80): this is
+   for work built outside the council, or when the owner asks. /council-postgame starts it
+   directly. When the owner just asks "did we build what I asked?", "are we done?" or "what's
+   left?", propose it in one line — what it checks, about 500k
    tokens, two agents, and in a repo with no council, that a small `.council/` folder will hold the
    result — and start on a yes. It works on any work, council or not.
 2. `council run status`. An open run: resume, close or run alongside it only on the owner's word

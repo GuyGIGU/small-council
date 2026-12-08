@@ -83,7 +83,7 @@ check that `python --version` works in Git Bash (the Microsoft Store stub doesn'
 | `/spec-writer` | A short spec: job stories, acceptance criteria, boundaries. |
 | `/test-architect` | Finds tests that only look like tests, and fixes them. |
 
-**Typical flow:** plan → implement → postgame → review → implement (fixes).
+**Typical flow:** plan → implement (it checks your request part by part) → review → implement (fixes).
 
 **You stay in control.** Every multi-agent run is proposed first with its size and cost, and waits
 for your go. At most 10 agents per run unless you raise it. You can say "stop, give me what you have"

@@ -10540,6 +10540,118 @@ def build_opens_with_the_pair(tmp):
 
 
 @part("build")
+def build_measures_its_pace(tmp):
+    """Honest prices (D81): a build's complete close measures its builders — each task's tokens, every round on its
+    seat summed, and its minutes from each builder's start to its finish — and writes the median of the tasks with a
+    figure to the config: builder= on `- estimates:` (in place, the other roles kept) and `- tasks take:`, saying
+    one line. During the build, `council status --line` says how many tasks are done and about how long is left.
+    No figure, or a paused close, writes nothing and says nothing."""
+    today = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+
+    def build(name, config):
+        repo = new_repo(tmp, name)
+        write(os.path.join(repo, "a.txt"), "a\n")
+        write(os.path.join(repo, ".council", "council.config.md"), config)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "init")
+        return repo
+
+    def opened(repo, sid):
+        run = council(repo, "run", "open", "council-implement", env=session(sid))[1].strip().splitlines()[-1]
+        write_plan(run, selected=("task-1", "task-2", "task-3"), verification="self")
+        council(repo, "state", "phase=prepare")
+        building(repo, "state", "phase=build")
+        return run
+
+    def builder(repo, run, task, agent, tokens=""):
+        write(os.path.join(run, "report-%d.md" % task), "Cause: none\nOwner: x\nRemoved: none\nAssumed: none\n")
+        council(repo, "seat", "task-%d" % task, "queued")
+        council(repo, "seat", "task-%d" % task, "running", "agent=" + agent)
+        council(repo, "seat", "task-%d" % task, "done", *(["tokens=" + tokens] if tokens else []))
+
+    def retime(run, times):
+        """Each seat's running and done events at the given minutes past 09:00, in order (seat.updated rows only)."""
+        lines = read(os.path.join(run, "events.tsv")).splitlines()
+        for at, line in enumerate(lines):
+            c = line.split("\t")
+            if len(c) == 7 and c[3] == "seat.updated" and times.get((c[4], c[5])):
+                c[2] = "2026-12-08T%02d:%02d:00Z" % divmod(9 * 60 + times[(c[4], c[5])].pop(0), 60)
+                lines[at] = "\t".join(c)
+        write(os.path.join(run, "events.tsv"), "\n".join(lines) + "\n")
+
+    def three_tasks(repo, run):
+        builder(repo, run, 1, "p1", "200000")
+        builder(repo, run, 2, "p2", "300000")
+        builder(repo, run, 2, "p2b", "100000")                       # a second builder on task 2: its rounds summed
+        builder(repo, run, 3, "p3")                                  # no usage report: no token figure
+        retime(run, {("task-1", "running"): [0], ("task-1", "done"): [20], ("task-2", "running"): [30, 50],
+                     ("task-2", "done"): [40, 64], ("task-3", "running"): [70], ("task-3", "done"): [100]})
+
+    cfg = ("# Council config\n\n## Run preferences\n- agent cap: 10\n- estimates: builder=450k, verifier=80k\n"
+           "- checks take: 5 min (measured 2026-01-01)\n- sharing: team\n\n## Gates\n")
+    repo = build("pace", cfg)
+    run = opened(repo, "sPace")
+    code, out, err = council(repo, "status", "--line")
+    check("status --line: a build at its tasks says none of three done and about how long is left — each task at the "
+          "25-minute default plus the measured checks, and 15 for the pair",
+          code == 0 and out.rstrip().endswith("· task 0 of 3 done · about 2 hours left"), out + err)
+    builder(repo, run, 1, "p0", "200000")
+    code, out, err = council(repo, "status", "--line")
+    check("status --line: after a task, one of three done and the time left for the other two",
+          code == 0 and out.rstrip().endswith("· task 1 of 3 done · about 75 min left"), out + err)
+    council(repo, "run", "close", "--status", "abandoned")
+    config_path = os.path.join(repo, ".council", "council.config.md")
+    check("run close --status abandoned: a build given up on writes no measured figure", read(config_path) == cfg,
+          read(config_path))
+
+    run = opened(repo, "sPace2")
+    three_tasks(repo, run)
+    to_deliver(repo)
+    council(repo, "state", "phase=learn")
+    code, out, err = council(repo, "run", "close")
+    after = read(config_path)
+    check("run close: a build's complete close writes the median builder (of 200k and task 2's two rounds, 300k + "
+          "100k: 300k) in place of builder=, keeping verifier=, and the median task minutes (20, 10 + 14, 30: 24) "
+          "after `- checks take:`, and says one line",
+          code == 0 and after == cfg.replace("builder=450k, verifier=80k", "builder=300k, verifier=80k (builder "
+                                             "measured %s)" % today).replace(
+              "(measured 2026-01-01)\n", "(measured 2026-01-01)\n- tasks take: 24 min (measured %s)\n" % today)
+          and "council: the next build's quote uses about 300k tokens and 24 minutes a task, measured on this build"
+          in out, out + err + after)
+
+    run = opened(repo, "sPace3")
+    code, out, err = council(repo, "status", "--line")
+    check("status --line: the next build's time left uses the measured task minutes (3 × (24 + 5) + 15)",
+          code == 0 and out.rstrip().endswith("· task 0 of 3 done · about 1.5 hours left"), out + err)
+    builder(repo, run, 1, "q1", "120000")
+    retime(run, {("task-1", "running"): [0], ("task-1", "done"): [12]})
+    to_deliver(repo)
+    council(repo, "state", "phase=learn")
+    code, out, err = council(repo, "run", "close")
+    check("run close: a later build replaces both figures where they are, nothing else changed",
+          code == 0 and read(config_path) == after.replace("builder=300k", "builder=120k").replace(
+              "- tasks take: 24 min", "- tasks take: 12 min")
+          and "about 120k tokens and 12 minutes a task" in out, out + err + read(config_path))
+
+    bare = build("pace-none", cfg)
+    run = opened(bare, "sPaceNone")
+    to_deliver(bare)
+    council(bare, "state", "phase=learn")
+    code, out, err = council(bare, "run", "close")
+    check("run close: a build with no builder figure on record writes nothing and says nothing of the next quote",
+          code == 0 and read(os.path.join(bare, ".council", "council.config.md")) == cfg
+          and "next build's quote" not in out + err, out + err)
+
+    held = build("pace-paused", cfg)
+    run = opened(held, "sPacePaused")
+    three_tasks(held, run)
+    code, out, err = council(held, "run", "close", "--status", "paused")
+    check("run close --status paused: a paused build writes no measured figure and says nothing of it",
+          code == 0 and read(os.path.join(held, ".council", "council.config.md")) == cfg
+          and "next build's quote" not in out + err, out + err)
+
+
+@part("build")
 def restore_point_and_undo(tmp):
     """The restore point (D57): council restore point commits the files as they are, uncommitted work and untracked
     files included, keeps it by a ref and writes restore.md, moving nothing; a second one is refused; council restore
