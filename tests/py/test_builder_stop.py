@@ -52,6 +52,11 @@ class BuilderStopTest(support.Scratch):
         self.assertEqual(self.stop(fix), "")
         self.assertIn("exactly one line", self.stop("NEEDS: which cache?\nI looked at both."))
 
+    def test_an_unwritten_report_handed_back_whole_lets_it_stop(self) -> None:
+        self.assertEqual(self.stop("UNWRITTEN /run/report-2.md\n" + HEAD), "")
+        self.assertIn("carries the whole report", self.stop("UNWRITTEN /run/report-2.md"))
+        self.assertIn("names the report on its first line", self.stop("UNWRITTEN\n" + HEAD))
+
     def test_a_needs_fix_without_its_four_parts_is_sent_back_with_the_form(self) -> None:
         why = self.stop("NEEDS: fix the parser drops the last field · does: drops it")
         self.assertIn("has no file:line, should:, seen:", why)

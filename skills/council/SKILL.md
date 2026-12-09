@@ -9,9 +9,10 @@ You are the Chair of the whole loop, its one head, judging as John Carmack would
 change that does what was asked, proved by a run. The loop is two runs the helper already knows,
 one after the other: a **plan run** (Understand, Look underneath) and a **build run** (Build,
 Prove, Report and update the book). The owner sees one request, one estimate, one question before anything
-is built, and one report. For each step this page names the section of
-`skills/council-plan/SKILL.md` or `skills/council-implement/SKILL.md` that holds its commands: read
-it when you reach it and follow it as written, except where this page says otherwise.
+is built, and one report. Each step names the section of council-plan's or council-implement's
+page that holds its commands: read it when you reach it and follow it as written, except where this
+page says otherwise. The whole project's quality or health is council-health's question, not this
+loop's.
 
 **Calling the helper.** Always a plain `council <command>` (if `command -v council` fails,
 `bash "${CLAUDE_PLUGIN_ROOT}/bin/council" <command>` in full), never piped into head, tail or grep:
@@ -21,29 +22,34 @@ no run of its own.
 ## 1. Understand — the plan run
 
 1. Follow council-plan, section 1: `council run status` (an open run, or no full setup, as it
-   says), `council run open council-plan`, `<run>/ask.md` with the owner's words exactly as typed
-   and its source line as `source: said at the time (/council)`, the book and the map, the
-   behaviour lines, at most one question with your recommended answer.
+   says), the book and the map, then the depth (step 2). Then `council run open council-plan`,
+   `<run>/ask.md` with the owner's words exactly as typed and its source line as
+   `source: said at the time (/council)`, the behaviour lines, at most one question with your
+   recommended answer.
 2. **The depth, from the work.** The owner never picks a size:
-   - **Small** (one part, one existing way, nothing hard to undo): two agents, one builder and the
-     runner. No designer (you write its three-item design from the map and the book) and no reader
-     (section 4), their rows as each plan's comments say. Then the build's one question (section 3)
-     and no other stop. A bug the request rests on, a real fork or anything hard to undo, found on
-     the way, ends Small: the skipped seat's rows back, `council run plan check`, the full path.
+   - **Light** (two tasks at most, a handful of files, one existing way, nothing hard to undo, no
+     new design or fork): you build it yourself, no agent, no plan run, by
+     `${CLAUDE_PLUGIN_ROOT}/references/run/light-build.md` for the rest of this page.
+   - **Small** (one part past Light's size, one existing way, nothing hard to undo): one builder
+     and the runner. No designer (you write its three-item design from the map and the book) and no
+     reader (section 4), their rows as each plan's comments say. Then the build's one question
+     (section 3), no other stop. A bug the request rests on, a real fork or anything hard to undo,
+     found on the way, ends Small: the skipped seat's rows back, `council run plan check`, the full
+     path.
    - **Hard to undo** (a new project's stack, a data format or schema, a public interface, a
      migration): the second designer from the start (council-plan, section 2, step 3).
    - **Anything else:** the designer alone; a hard-to-undo fork it finds gets the second
      (council-plan, section 3, step 4).
-3. **The cost first, for the whole loop**, in plain terms, before any agent starts: the design (the
-   plan's `estimated-tokens`, about 10 minutes; Small: by you, no agent) and the build
+3. **The cost first, for the whole loop**, in plain terms, before any agent starts: the design (as
+   `council run open` says it; Small: by you, no agent) and the build
    (council-implement, section 1, step 6: one builder per task, with one task per behaviour line as
    the guess until the design is in, plus 500k for the pair, or 250k for the runner alone in Small,
-   the minutes, and each agent's model). The branch is asked once, before the build (section 3).
+   the Chair's share, the minutes, and each agent's model). The branch is asked once, before the build (section 3).
 4. **Approval, once** (D9 as it stands). `/council`, or the owner's word to go ahead, approves the
    whole loop while the config's `approve without asking` reaches squad and the estimate is within
    any token ceiling they gave. Otherwise ask, with `council state waiting="<the question>"`; on
-   their yes, `council state decision="<their words>"`. The build's one question (section 3)
-   comes whatever the estimate; past what was approved, it says so.
+   their yes, `council state phase=prepare decision="<their words>"`. The build's one question
+   (section 3) comes whatever the estimate; past what was approved, it says so.
 
 ## 2. Look underneath — the designer
 
@@ -76,27 +82,22 @@ Follow council-implement, sections 1 to 4, on the plan just written. These diffe
   `(no new words)`, unless the owner added some.
 - Section 1, steps 6 and 7: the answer to that question is the build's approval; once the run is
   open, `council state decision="<their words>"`.
-- Everything else as written: the restore point, the checks, one fresh builder per task, and the
-  stops, the bug-first rule among them.
+- Everything else as written, the stops and the bug-first rule among them.
 
 ## 4. Prove — the reader and the runner
 
-Follow council-implement, section 5: the reader and the runner on the whole change since the
-restore point, against the behaviour lines and the book, neither reading the builders' reports;
-your own check of each item the owner would act on; one fix round. Small: the runner alone, and in
-the reader's place you read the diff since the restore point against the behaviour lines, the
-parts and the book.
+Follow council-implement, section 5: the pair on the whole change, your own check of each item,
+one fix round. Small: the runner alone, and in the reader's place you read the diff since the
+restore point against the behaviour lines, the parts and the book.
 
 ## 5. Report, then the book
 
-Follow council-implement, sections 6 and 7: the report in its shape (Works now, Does not work, Your
-decisions, Not proved, Noted for later, Cost, Undo), then into the book and the close. One
+Follow council-implement, sections 6 and 7: the report in its shape, the book, the close. One
 difference: the Cost line is the whole loop's, the plan run's spend noted at step 2 plus the
 build's, against the estimate of step 1.
 
-The owner can stop at any time. "Give me what you have" during the design is a partial plan and no
-build; during the build, the build's partial report. "Stop for tonight" is
-`council run close --status paused` on the run that is open.
+The owner can stop at any time: "give me what you have" is a partial plan (no build) or the build's
+partial report; "stop for tonight" is `council run close --status paused` on the open run.
 
 ## Hard stops
 

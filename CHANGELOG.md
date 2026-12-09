@@ -19,8 +19,41 @@ All notable changes to this project are documented here. The format is based on
 - The post-game question at the end of every build, and the build log's `Post-game:` line (D80): a
   build now checks your own words itself. `/council-postgame` stays for work built outside the
   council, or whenever you ask for one.
+- The offer of a code review at the end of every build (D85): the build's own reader and runner
+  have already read and run the change. Ask for a review whenever you want one.
 
 ### Added
+- Every council run now ends with one clear next step, on a line starting "Next:", that you can
+  answer yes or no (D85), instead of a list of things you might do. After a build that left work
+  not yet committed or pushed, the next step offered is to commit and push it (with the pull
+  request text, when you asked for a pull request); while something is still not working, it is
+  the fix instead, and nothing is committed or pushed yet. Otherwise it is the next task of your
+  plan, the build of a plan, or "nothing — it is done".
+- A question the council asks you while a run is open is no longer lost when you close the app
+  (D85). The run keeps the questions from the main session's last message, word for word; when
+  you come back and the run is carried on, they are asked again before anything else. `council
+  run status` shows them under the run, and pausing or resuming a run keeps them until you
+  answer; once you answer, the next question takes their place. A question asked after a run has
+  closed (the last line of a plan, a review, a health pass or a post-game) is not kept.
+- Your rulings stick, in a council run or not, on a project shared with your team (D85). The note
+  setup writes into your project's CLAUDE.md now tells every session: when you rule on the design,
+  the tools or how something must work, add it at once to the project's decisions log, in your
+  words, with the date. `council doctor` says when your note is an older one without that line; a
+  `/council-init` refresh rewrites it. With sharing set to just me, setup writes no such note.
+- Small jobs cost about what plain Claude costs (D83). When `/council` sees a small job (two tasks
+  at most, a handful of files, built the way the project already does it, nothing hard to undo),
+  it picks a new depth, **Light**: the main session does the work itself, with no builder, reader
+  or runner agents, for about 100k tokens and 10 minutes a task plus your checks. It still keeps
+  your words split into the parts you asked for, a restore point, your checks after each task, a
+  check that fails before the change and passes after it, every part checked against the code and
+  a run, and the report with its undo line. The quote offers once: say "full council" to have a
+  reader and a runner check it too. If something turns up on the way that is hard to undo, a real
+  choice, or a bug the job rests on, it stops, tells you, and moves to the bigger council with a
+  new quote. `/council-implement` offers Light too, for review findings or post-game gaps that
+  small.
+- Questions about the whole project, such as "is the code quality any good?" or "are we
+  healthy?", now go to the health pass (`/council-health`), not a code review; a review is for one
+  change or a pull request.
 - A build can work on up to three tasks at the same time (D82). Tasks that touch different files
   and don't depend on each other go out together, each builder working in its own copy of the
   project, so none can step on another's files. When they finish, each task's changes are joined
@@ -70,12 +103,28 @@ All notable changes to this project are documented here. The format is based on
   (could reach 340k) and 22 minutes a task on opus, from 16 tasks". One small build no longer
   overwrites the figure of a big one. Nothing is written when nothing was measured, for a build that
   fixes review findings, or when a build is paused or stopped.
+- Honest prices for every kind of run, the main session's share included (D84). When a review, a
+  plan, a research run, a health pass, a post-game or a build closes complete, the helper keeps
+  what its agents used, how long it took and what the main session itself used, in the same
+  `.council/build-pace.tsv` (the last 20 of each kind per model). The next run of that kind is quoted
+  from them: the agents' middle figure and what they could reach, plus the main session's own share
+  on a line of its own and in the total (its measured share, or 30% of the agents' until measured),
+  and the minutes once measured. Figures measured on another model are not used. Until a kind has
+  been measured its quote is a default, said as one: a review 500k, a plan 250k, a research run
+  400k, a health pass 250k and a post-game 350k for the agents, plus 30% for the main session (these
+  quotes used to be fixed and ran 1.5 to 3 times too high, while the main session's own work, up to
+  a third more, was never in them). A build's quote adds the main session's share too. Nothing is
+  kept for a run paused or stopped, or for a build that fixes review findings.
 - How long, and how far along (D81). During a build `council status` now prints a "Build:" line,
   "task 3 of 14 done · about 5.5 hours left", even with notifications off, and the main session
   tells you that line after each task; `council status --line` ends with it too. A task waiting on
   your answer is not counted as done; a blocked one is counted as finished.
 
 ### Changed
+- A run left open by an older version of the plugin no longer blocks new work (D85). When you
+  start a new run, `council run open` closes such a run itself as paused, says so in one line with
+  where its files are, and opens the new run. A run this version can carry on still has to be
+  resumed or closed first, as before.
 - A build's quote names the model each agent runs on — the builders on your config's `builder=`
   model, said by name when it is the session's own — and recommends `builder=opus` when the
   builders would run on Fable. Its time is per task (your measured minutes, which already hold each
@@ -88,6 +137,43 @@ All notable changes to this project are documented here. The format is based on
 - The build report's picture step and its rules now live in `references/run/build-receipt.md`,
   read before the report is written; `council gates timed` and a build's close write the config
   through one writer (`config.put`).
+
+### Fixed
+- Fewer false alarms. The reminder at the end of a turn ("a seat is waiting…") no longer fires while
+  the main session waits on a task it started in the background, and it is said once per wait, not
+  at every turn: it comes back when a seat or the run's state changes, when you send a message, or
+  when the run moves past the wait. A background task that ends while the main session is busy
+  counts as ended, so a question asked after it still gets its reminder. If the conversation can't
+  be read, it reminds as before. A newer status card passed on to you counts as the first one
+  shown.
+- The run's size and cost are on record from your go: when you say yes and no size was written, the
+  helper takes it from the run plan (e.g. "squad — 3 seats, est. ~260k tokens") and says so. The
+  audit no longer fails a run for "no size before the first agent" when you were told the price.
+  Only the go counts: an answer to an earlier question, before you were told the cost, records no
+  size. Light and Small builds no longer count toward the main session's measured share of an
+  ordinary build's cost.
+- The builders' copies folder is named by its full path (never a Windows short name like
+  `GUYCO~1`), so the permission rule setup offers matches it, and `council doctor` takes a folder
+  you listed under either name as listed.
+- At a run's first agent, the helper prints the status card itself and asks the main session to
+  pass it on to you as it stands; the audit counts that as the card shown.
+- An answer you give by clicking a choice on a question card counts as your word to go past the
+  agent limit, as a typed answer does.
+- The note that the memory file is over its size is said once per run, when the run opens, with
+  one line on how to trim it (`council memory tidy`, then your yes at the Learn step). It is no
+  longer repeated by `council status` and at close; `council doctor` still says it.
+- Merging main into your branch during a build is no longer flagged as "changed outside any round",
+  and what the merge brought in is not counted into the next task's changes.
+- The "a rule was removed" check looks only at rule files: CLAUDE.md, AGENTS.md and similar
+  agent-instruction files, and the pages of your project's book. A line removed from any other
+  document is no longer treated as a removed rule.
+- `council gates timed` takes a time with decimals (9.4) and rounds it up to whole minutes (10).
+- A builder whose report could not be written (the harness refused the write) now hands the report
+  back in its reply, as the other agents already did; the main session saves it and its round.
+  `council doctor permissions` and council-init now also offer rules for the council folder by its
+  full path and for the folder where builders keep their copies (`<tmp>/council-copies`), with both
+  as working folders, so builders working at the same time don't stop on a permission prompt.
+  `council doctor` names them when your settings lack them.
 
 ## [2.1.0] — 2026-11-20
 

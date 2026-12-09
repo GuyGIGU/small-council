@@ -72,9 +72,14 @@ def locate(home: str) -> Located:
     return Located(path, conf, note, "", 0)
 
 
+TRIM = ("to trim it: council memory tidy lists the entries to merge or retire; put each to the owner at the run's "
+        "Learn step and apply the ones they say yes to. Said once per run, here: not again at status or close")
+
+
 def size_note(home: str) -> str:
     """The one sentence (after 'council: ') for a memory file over the config's memory budget (config.memory_budget,
-    25 KB by default) — said by run open, the close, council status and council doctor; '' when it is not over."""
+    25 KB by default) — said once per run, at run open (with TRIM after it), and by council doctor; '' when it is
+    not over."""
     budget, raw = config.memory_budget(where.native(home))
     path = locate(home).path
     size = oversized(path, budget)

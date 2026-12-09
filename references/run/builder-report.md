@@ -42,7 +42,7 @@ or `--base <rev>`) to the files on disk now, `.council/` and what git ignores le
 | Check | Found | Result |
 |---|---|---|
 | Cause | a fix with `Cause: none`; a cause `INFERRED`, `ASSUMED` or `UNVERIFIED` with code changed | refused: measure it first (repair-loop.md, Unknowns), or return `NEEDS:` |
-| Removed | a deleted test file; a removed test, assertion or document rule (a line with never, always, must, only …) whose words were not added back anywhere in the round; the head's Removed line doesn't name it | refused: name it, or put it back |
+| Removed | a deleted test file; a removed test, assertion or rule (a line with never, always, must, only … in a rule file: CLAUDE.md, AGENTS.md and the like, or a page of the book; other documents are not checked) whose words were not added back anywhere in the round; the head's Removed line doesn't name it | refused: name it, or put it back |
 | Third fix round | repair-loop.md, Fix rounds | refused until the redesign is ruled |
 | Owner | a changed file outside the task's slice: the paths in its plan task's Owner and Touches, and the map row its Owner names (the plan is the run's `input=`) | flagged for the verifier as possible scope creep; skipped, in one line, with no plan or no path |
 | Workaround signs | an added line of code that retries, sleeps, catches everything, skips a test, sets a time limit or loosens an expected value; says workaround, hack, temporary, "for now" or "until … is fixed"; or adds a `TODO`, `FIXME` or `XXX`; or an assertion changed in place | listed for the verifier as questions, never verdicts: some are right |

@@ -7,10 +7,10 @@ description: Build an approved Small Council plan (one council-plan wrote), fix 
 
 You are the Chair, the build's one head, judging as John Carmack would: the smallest change that
 does the task, proved by a run. A fresh `small-council:council-builder` per task, alone in the
-code root (D42) or each in its own copy (D82), or you yourself in a Solo build. At the end two fixed
-seats, the **reader** and the **runner** (`small-council:council-worker`), check the whole change.
-You never edit project code yourself outside a Solo build. This page is the whole method: it
-invokes no other skill and reads no stage doctrine.
+code root (D42) or each in its own copy (D82); you build only in Light (D83), by
+`references/run/builder-rules.md`. Two fixed seats, the **reader** and the **runner**
+(`small-council:council-worker`), check the whole change. This page is the whole method: no
+other skill.
 
 **Calling the helper.** Always a plain `council <command>` (if `command -v council` fails,
 `bash "${CLAUDE_PLUGIN_ROOT}/bin/council" <command>` in full), never piped into head, tail or grep:
@@ -53,12 +53,13 @@ each, and the report speaks in them.
    Name each agent's model: the builders the config's `builder=` (`- models:`; `inherit` is the
    session's model, by name), the pair the session's; builders on Fable: recommend `builder=opus`.
    Tokens: per task `builder=` (`- estimates:`) and its note's could-reach, plus 500k for the
-   pair. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
+   pair, plus the Chair's share `run open` said. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
    change and at the end. No figure, or one measured on another builder model (say so): 500k,
    25 minutes plus the checks per task, said as defaults. About 15 minutes for the pair; a wave
-   as one task (section 3); past 90 minutes, in hours. Then each part Not in this plan, and: *"One
-   commit per task on <branch>, so each task can be taken back on its own?"* Never on the default branch without a yes; never a
-   push unless asked.
+   as one task (section 3); past 90 minutes, in hours. Findings or gaps Light's size: offer Light
+   (`${CLAUDE_PLUGIN_ROOT}/references/run/light-build.md`). Then each part Not in this plan,
+   and: *"One commit per task on <branch>, so each task can be taken back on its own?"* Never on
+   the default branch without a yes; never a push unless asked.
 7. **Approval.** `/council-implement`, or the owner's word to go ahead, approves it while the
    config's `approve without asking` reaches squad, the estimate is within any token ceiling they
    gave and no part is Not in this plan. Otherwise ask, with `council state waiting="<the
@@ -89,21 +90,21 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
 
 1. `council seat task-<n> queued`. It names files changed outside a saved round: log each (one you
    edited is a shortcut: in the log and the report). It refuses while another builder is
-   out in the code root, and a task that is or rests on a standing `NEEDS: fix` stop.
+   out in the code root, and a task that is or rests on a `NEEDS: fix` stop.
 2. Dispatch `small-council:council-builder` (`model` from the plan row) with this and nothing else;
-   its orders come from `council context build task-<n>`, which it runs itself:
+   it runs `council context build task-<n>` for its orders:
    ```
    Seat: task-<n>
    Run: <absolute run folder>
    Start: <where to start and what worries you; for a fix, the finding or the red check and its output>
    Write <absolute run folder>/report-<n>.md
    ```
-   Solo: follow `${CLAUDE_PLUGIN_ROOT}/references/run/builder-rules.md` yourself, to its return.
 3. `council seat task-<n> running agent=<id>`. On its line: `done tokens=<n> tools=<n>`; a `NEEDS:`
-   line, `done note="NEEDS: …"`; a `BLOCKED:` line, `blocked note="…"` (section 4).
+   line, `done note="NEEDS: …"`; a `BLOCKED:` line, `blocked note="…"` (section 4); `UNWRITTEN
+   <path>`: save the rest there, then `council patch save <n>`.
 4. Read its line, `council patch show <n>` and the report's `Noticed:` lines, never the diff.
-5. **The checks after the task:** `council gate --all` (a gate already green on this very tree is
-   not run again). A gate green before and red now: a fresh builder on the same seat, its `Start:`
+5. **The checks after the task:** `council gate --all` (a gate green on this very tree is not run
+   again). A gate green before and red now: a fresh builder on the same seat, its `Start:`
    naming the gate and its output; red again, the task is blocked (section 4).
 6. Log the task (the template's three lines), then
    `council state next="task <n+1>: <title>" attempts="T<n> 1/3"`, and tell the owner
@@ -193,7 +194,7 @@ that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place o
    - **Cost** — tokens (the spend line `council status` prints) and minutes, against the estimate.
    - **Undo** — one sentence: *"To take the whole build back, say so: `council restore show`
      prints the commands that put every file back as it was before it (restore point <sha>)."*
-6. Commit, push and PR: build-receipt.md, What follows the report.
+6. The next step, commit, push and PR: build-receipt.md, What follows the report.
 
 ## 7. Learn and close
 

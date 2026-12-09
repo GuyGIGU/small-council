@@ -652,14 +652,14 @@ def runs_open(tmp):
           code == 0 and "project-memory.md is 66 KB" in err, err)
     write(os.path.join(configured_memory, ".council", "council.config.md"),
           "# Council config\n## Memory\n- conventions: /docs/project-memory.md\n")
-    code, out, err = council(configured_memory, "status")
-    check("status: sizes the memory file council memory and run open read — a configured /docs/… is the repo's own",
-          code == 0 and "project-memory.md is 66 KB" in out, out + err)
+    code, out, err = council(configured_memory, "doctor")
+    check("doctor: sizes the memory file council memory and run open read — a configured /docs/… is the repo's own",
+          "project-memory.md is 66 KB" in out, out + err)
     write(os.path.join(configured_memory, ".council", "council.config.md"),
           "# Council config\n## Memory\n- Conventions: docs/project-memory.md\n")
-    code, out, err = council(configured_memory, "status")
-    check("status: a `Conventions:` key in capitals is no conventions key, so no configured file is sized",
-          code == 0 and "project-memory.md" not in out, out + err)
+    code, out, err = council(configured_memory, "doctor")
+    check("doctor: a `Conventions:` key in capitals is no conventions key, so no configured file is sized",
+          "project-memory.md is" not in out, out + err)
     lesson = ("# Memory\n## Proposed — awaiting the user's yes/no\n### F-1: a lesson\n**Failure:** f\n"
               "### Notes about it\n<!-- ### F-8: commented -->\n```\n### F-9: an example\n```\n")
     write(os.path.join(configured_memory, ".council", "council.config.md"),
@@ -2208,7 +2208,8 @@ def memory_moves_by_the_parsers_rules(tmp):
 @part("runs")
 def memory_budget(tmp):
     """The memory budget (`- memory budget: <n> KB` under ## Memory, 25 KB by default) and the one sentence that says
-    a memory file is over it: at run open, in council status, in council doctor and at a complete close."""
+    a memory file is over it: once per run, at run open, with one line on how to trim it, and in council doctor;
+    never again at council status or the close (it repeated at every one of them in real runs)."""
     repo = small_council_repo(tmp, "memory-budget", "| tests | `true` | grounding, verify | yes | ok | `true` | none | - |\n")
     config = read(os.path.join(repo, ".council", "council.config.md"))
     write(os.path.join(repo, ".council", "conventions.md"), "x" * 30000)
@@ -2228,6 +2229,10 @@ def memory_budget(tmp):
               config + "\n## Memory\n- memory budget: %s\n" % budget)
         code, run, err = council(repo, "run", "open", "council-review", "--alongside")
         check("memory budget: run open, " + why, code == 0 and (want in err if want else "KB, over" not in err), err)
+        if want:
+            check("memory budget: run open says how to trim it, in one line after the sentence, " + why,
+                  err.count("council: to trim it: council memory tidy lists the entries to merge or retire") == 1
+                  and err.index(want) < err.index("council: to trim it:"), err)
         council(repo, "run", "close", "--run", run.strip(), "--status", "abandoned")
     write(os.path.join(repo, ".council", "council.config.md"), config + "\n## Memory\n- memory budget: 20 KB\n")
     code, out, err = council(repo, "doctor")
@@ -2242,8 +2247,8 @@ def memory_budget(tmp):
     code, run, err = council(repo, "run", "open", "council-review")
     run = run.strip()
     code, out, err = council(repo, "status", "--run", run)
-    check("memory budget: the open run's card says the same sentence",
-          code == 0 and "conventions.md is 30 KB, over the ~25 KB" + tail + "." in out, out + err)
+    check("memory budget: the open run's card does not say it again (run open said it once)",
+          code == 0 and "KB, over" not in out + err and "Status:" in out, out + err)
     council(repo, "gate", "--all")
     write_plan(run)
     write(os.path.join(run, "verify-1.md"), "# Verification — finished\n| # | Verdict |\n|---|---|\n| 1 | CONFIRMED |\n")
@@ -2251,9 +2256,8 @@ def memory_budget(tmp):
     council(repo, "state", "phase=learn", "deliverable=.council/reviews/2026-10-01-x.md")
     code, out, err = council(repo, "run", "close")
     closed = [e for e in events(run) if e[3] == "run.closed"]
-    check("memory budget: a complete close says the sentence once, and its event records memory-over",
-          code == 0 and err.count("council: conventions.md is 30 KB, over the ~25 KB" + tail + "\n") == 1
-          and closed and "memory-over" in closed[-1][6], err + str(closed))
+    check("memory budget: a complete close does not say it again, and its event records no memory-over",
+          code == 0 and "KB, over" not in err and closed and "memory-over" not in closed[-1][6], err + str(closed))
     code, run, err = council(repo, "run", "open", "council-review")
     code, out, err = council(repo, "run", "close", "--run", run.strip(), "--status", "abandoned")
     closed = [e for e in events(run.strip()) if e[3] == "run.closed"]
@@ -3580,6 +3584,18 @@ def runs_config_written_loosely(tmp):
     check("doctor: permission rules from an older setup are named, as lines to paste, patch and tree among them",
           '"Bash(council patch:*)"' in line_of(out, "Fix: add to permissions.allow")
           and '"Bash(council tree:*)"' in out and '"Bash(council run:*)"' not in line_of(out, "Fix: add to"), out)
+
+    def edit_rule(path):       # as Claude Code matches an absolute path: //, a Windows drive as /c/
+        path = path.replace("\\", "/")
+        return "Edit(/%s/**)" % ("/" + path[0].lower() + path[2:] if re.match(r"[A-Za-z]:/", path) else path)
+    home_dir = os.path.realpath(os.path.join(old, ".council")).replace("\\", "/")
+    copies_dir = os.path.join(GIT_ENV["TMP"], "council-copies").replace("\\", "/")
+    check("doctor: the rules for the council home and the builders' copies folder by absolute path are named when "
+          "missing, and both folders as working folders (additionalDirectories)",
+          edit_rule(home_dir) in line_of(out, "Fix: add to permissions.allow")
+          and edit_rule(copies_dir) in line_of(out, "Fix: add to permissions.allow")
+          and '"%s"' % copies_dir in line_of(out, "Fix: add to permissions.additionalDirectories")
+          and '"%s"' % home_dir in line_of(out, "Fix: add to permissions.additionalDirectories"), out)
     code, out, err = council(config("cfg-new", "- build tier: full\n- checking: one per batch\n"), "doctor")
     check("doctor: a current config and no permission rules at all say none of it",
           "checking:" not in out and "permission rules" not in out and "ERROR  council.config.md" not in out, out)
@@ -3589,6 +3605,71 @@ def runs_config_written_loosely(tmp):
           "Bash(council patch:*)" in rules and "Bash(council context:*)" in rules and "Edit(.council/**)" in rules
           and "Bash(council book:*)" in rules and "Bash(council restore:*)" in rules
           and not any("council gate:" in rule or "council cap" in rule for rule in rules), out + err)
+    check("doctor permissions: the block also allows the council home and the copies folder by absolute path, and "
+          "names both as working folders",
+          edit_rule(home_dir) in rules and edit_rule(copies_dir) in rules and code == 0
+          and json.loads(out)["permissions"]["additionalDirectories"] == [home_dir, copies_dir], out + err)
+    write(os.path.join(old, ".claude", "settings.local.json"), out)
+    code, out, err = council(old, "doctor")
+    check("doctor: with the whole block pasted, no permission rule and no working folder is named",
+          "permission rules" not in out and "additionalDirectories" not in out, out + err)
+
+
+@part("lifecycle")
+def state_size_at_the_go(tmp):
+    # The audit's "size and cost before the first dispatch" failed on nearly every real run: the Chair told the owner
+    # the cost in the chat and never ran council state size=…. The owner's go (council state decision=…) now records
+    # the plan's size and cost when no size is on record, and says so in a line the audit reads.
+    repo = new_repo(tmp, "size-at-go")
+    write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+    _, out, _ = council(repo, "run", "open", "council-review")
+    run = out.strip().splitlines()[-1]
+    st = os.path.join(run, "session-state.md")
+
+    def size():
+        m = re.search(r"^size:[ \t]*(.*)$", read(st), re.MULTILINE)
+        return m.group(1).strip() if m else ""
+
+    plan = os.path.join(run, "run-plan.tsv")
+    code, out, err = council(repo, "state", "decision=leave cancelled orders out")
+    check("state decision: an early ruling (Convene, before the cost is quoted at Prepare) records no size — the "
+          "owner has approved no cost yet", code == 0 and size() == "" and "size recorded" not in out, out + err)
+    council(repo, "state", "phase=prepare")
+    write(plan, re.sub(r"(?m)^(budget\trun\testimated-tokens\t)[^\t\n]*", r"\g<1><pending>", read(plan)))
+    code, out, err = council(repo, "state", "decision=yes, go ahead")
+    check("state decision: a plan whose cost is not set yet (<pending>) records no size — nothing is made up",
+          code == 0 and size() == "" and "size recorded" not in out, out + err)
+    write_plan(run, selected=("chair", "w1", "w2"), size="squad", estimated_tokens=260000)
+    code, out, err = council(repo, "state", 'decision=yes, two agents is fine', "task=2")
+    check("state decision: a task's own decision is no go-ahead for the run, so no size", code != 0 or size() == "",
+          out + err)
+    code, out, err = council(repo, "state", "decision=yes, go ahead at that cost")
+    want = "squad — 3 seats, est. ~260k tokens (from the run plan)"
+    check("state decision: the owner's go on a run with no size records the plan's size and cost, in the form the "
+          "audit asks for, and says so on its own line",
+          code == 0 and size() == want
+          and "state: size recorded from the run plan at the owner's go: " + want in out, out + err)
+    write_plan(run, selected=("chair", "w1"), size="full", estimated_tokens=500000)
+    code, out, err = council(repo, "state", "decision=and one more thing")
+    check("state decision: a size already on record is never overwritten by a later go",
+          code == 0 and size() == want and "size recorded" not in out, out + err)
+    council(repo, "state", "size=")
+    code, out, err = council(repo, "state", "decision=go", "size=solo — just me")
+    check("state decision: a size= given beside the go is the one recorded", code == 0 and size() == "solo — just me"
+          and "size recorded" not in out, out + err)
+    council(repo, "run", "close", "--status", "abandoned")
+    _, out, _ = council(repo, "run", "open", "council-plan")     # /council: its quote and go come before Prepare
+    run = out.strip().splitlines()[-1]
+    st = os.path.join(run, "session-state.md")
+    write_plan(run, selected=("chair", "designer"), size="squad", estimated_tokens=300000)
+    code, out, err = council(repo, "state", "decision=yes, by date")
+    check("state decision: /council's step-1 answer, in Convene, records no size", code == 0 and size() == "", out + err)
+    code, out, err = council(repo, "state", "phase=prepare", "decision=yes, build it at that cost")
+    check("state decision: /council's go, recorded with the step into Prepare, records the plan's size and cost",
+          code == 0 and size().startswith("squad — ") and "size recorded from the run plan" in out, out + err)
+    code, out, err = council(repo, "state", "phase=prepare")
+    check("state phase=prepare: council-plan's own step into Prepare, after /council's go took it, is no error",
+          code == 0, out + err)
 
 
 @part("lifecycle")
@@ -4006,6 +4087,7 @@ def runs_worktrees_close_and_find(tmp):
     cruns = os.path.join(crowd, ".council", "runs")
     write(os.path.join(cruns, "2026-01-01-000000-review", "session-state.md"),
           f"status: in-progress\nmode: council-review\nphase: work\nupdated: 2026-01-01 00:00\ncode-root: {ctop}\n")
+    write(os.path.join(cruns, "2026-01-01-000000-review", "brief.md"), "# Brief\n")   # a run of today's (D77, D85)
     for i in range(55):
         write(os.path.join(cruns, f"2026-09-17-1{i:05d}-plan", "session-state.md"),
               f"status: in-progress\nmode: council-plan\nphase: work\nupdated: 2026-09-17 10:00\ncode-root: C:/p/.claude/worktrees/w{i}\n")
@@ -5663,11 +5745,17 @@ def gates_timed(tmp):
                                             "- sharing: team\r\n\r\n## Gates\r\n" % today).encode(), repr(read_bytes(cfg)))
     before = read_bytes(cfg)
     refused = [(words, c, e) for words in (["timed"], ["timed", "0"], ["timed", "1441"], ["timed", "ten"],
-                                           ["timed", "5", "6"], ["timed", "2.5"])
+                                           ["timed", "5", "6"], ["timed", "0.0"], ["timed", "1440.5"],
+                                           ["timed", "1.2.3"], ["timed", ".5"], ["timed", "1e3"])
                for c, _, e in [council(timed, "gates", *words)]
                if c != 2 or "usage: council gates timed <minutes>" not in e or "1 to 1440" not in e]
-    check("gates timed: no number, 0, past a day, a word, two numbers or a fraction is refused naming the usage, "
-          "nothing written", not refused and read_bytes(cfg) == before, repr(refused))
+    check("gates timed: no number, 0, past a day, a word, two numbers or a number that is not one is refused naming "
+          "the usage, nothing written", not refused and read_bytes(cfg) == before, repr(refused))
+    code, out, err = council(timed, "gates", "timed", "9.4")
+    check("gates timed: a part minute (9.4, as a runner measures it) is taken, rounded up to a whole minute",
+          code == 0 and out == said % 10 and b"- checks take: 10 min (measured " in read_bytes(cfg), out + err)
+    code, out, err = council(timed, "gates", "timed", "12.0")
+    check("gates timed: 12.0 is 12 minutes, nothing rounded up", code == 0 and out == said % 12, out + err)
     bare = new_repo(tmp, "timed-bare")
     code, out, err = council(bare, "gates", "timed", "5")
     check("gates timed: with no config, the usual no-setup refusal, nothing written",
@@ -6603,7 +6691,12 @@ def gates_patch_rounds(tmp):
     write(os.path.join(repo, "src", "pay.py"), "def charge(card):\n    return gateway(card)\n")
     write(os.path.join(repo, "tests", "test_pay.py"),
           "def test_charge_once():\n    assert charge(1) == 1\n\n\ndef test_receipt():\n    assert True\n")
-    write(os.path.join(repo, "docs", "rules.md"), "# Rules\n- Never charge a card twice.\n- Keep receipts.\n")
+    write(os.path.join(repo, "docs", "AGENTS.md"), "# Rules\n- Never charge a card twice.\n- Keep receipts.\n")
+    design = "# Design\n- Payments must go through the gateway.\n- One module.\n"
+    write(os.path.join(repo, "docs", "design.md"), design)
+    write(os.path.join(repo, "docs", "roadmap.md"), "# Roadmap\n- We only ship on Fridays.\n- Later: refunds.\n")
+    with open(os.path.join(repo, ".council", "council.config.md"), "a", encoding="utf-8") as f:
+        f.write("\n## Book\n- design: docs/design.md\n")
     write(os.path.join(repo, ".council", "plans", "pay.md"),
           "# Plan\n\n## Task Sequence\n### 1. Charge once\n| | |\n|---|---|\n| **Owner** | `src/pay.py` |\n"
           "| **Touches** | `src/pay.py`, `tests/test_pay.py`, `docs/` |\n")
@@ -6663,14 +6756,25 @@ def gates_patch_rounds(tmp):
     check("patch save: listing the removed test in Removed saves the fix round as round 2",
           code == 0 and saved(2) and "round 2 saved" in out, out + err)
 
-    write(os.path.join(repo, "docs", "rules.md"), "# Rules\n- Keep receipts.\n")
+    write(os.path.join(repo, "docs", "AGENTS.md"), "# Rules\n- Keep receipts.\n")
     write(os.path.join(repo, "docs", "more.md"), "# More\n- Keep receipts for a year.\n")
     code, out, err = save(cause="the rule was stale · state: OBSERVED")
-    check("patch save: a document rule taken out and not named in Removed is refused",
-          code == 2 and "rule removed" in err and "docs/rules.md:2" in err and not saved(3), out + err)
+    check("patch save: a rule taken out of an agent-instruction file (AGENTS.md) and not named in Removed is refused",
+          code == 2 and "rule removed" in err and "docs/AGENTS.md:2" in err and not saved(3), out + err)
+    write(os.path.join(repo, "docs", "AGENTS.md"), "# Rules\n- Never charge a card twice.\n- Keep receipts.\n")
+    write(os.path.join(repo, "docs", "design.md"), "# Design\n- One module.\n")
+    code, out, err = save(cause="the rule was stale · state: OBSERVED")
+    check("patch save: a rule taken out of a page of the project's book (the config's design: docs/design.md) is "
+          "refused the same way", code == 2 and "rule removed" in err and "docs/design.md:2" in err
+          and not saved(3), out + err)
+    write(os.path.join(repo, "docs", "design.md"), design)
+    write(os.path.join(repo, "docs", "AGENTS.md"), "# Rules\n- Keep receipts.\n")
     write(os.path.join(repo, "docs", "more.md"), "# More\n- Never charge a card twice.\n")
+    write(os.path.join(repo, "docs", "roadmap.md"), "# Roadmap\n- Later: refunds.\n")
     code, out, err = save(cause="the rule sat in the wrong file · state: OBSERVED")
-    check("patch save: a rule moved to another file, word for word, is no removal", code == 0 and saved(3), out + err)
+    check("patch save: a rule moved to another file, word for word, is no removal; and a line taken out of an "
+          "ordinary document (docs/roadmap.md, 'We only ship on Fridays') is no rule at all — the round is saved",
+          code == 0 and saved(3) and "roadmap" not in err, out + err)
 
     write(os.path.join(repo, "src", "pay.py"), "def charge(card):\n    return gateway(card, 4)\n")
     write(os.path.join(repo, "docs", "more.md"), "# More\n- Never charge a card twice (4).\n")
@@ -9182,6 +9286,50 @@ def runs_build_seat(tmp):
 
 
 @part("lifecycle")
+def runs_merge_after_a_round(tmp):
+    # A merge of main into the branch after the last round is no builder's edit: the next build seat's start doesn't
+    # name what it brought in as outside a round, and the next round's diff leaves it out (merged.py).
+    mr = new_repo(tmp, "merge-round")
+    write(os.path.join(mr, "a.txt"), "a\n")
+    write(os.path.join(mr, "z.txt"), "z\n")
+    write(os.path.join(mr, ".council", "council.config.md"), "# Council config\n- checking: per task\n")
+    git(mr, "add", "-A")
+    git(mr, "commit", "-q", "-m", "init")
+    git(mr, "checkout", "-q", "-b", "side")
+    write(os.path.join(mr, "z.txt"), "z, from main\n")
+    git(mr, "commit", "-q", "-am", "on main")
+    git(mr, "checkout", "-q", "-")
+    _, out, _ = council(mr, "run", "open", "council-implement", env=session("sM"))
+    mrun = out.strip().splitlines()[-1]
+    write_plan(mrun, selected=("task-1", "task-2"))
+    council(mr, "seat", "task-1", "running", "agent=b1")
+    write(os.path.join(mr, "a.txt"), "a, built\n")
+    write(os.path.join(mrun, "report-1.md"), PATCH_HEAD.format(cause="none", removed="none", extra="")
+          .replace("src/pay.py", "a.txt"))
+    council(mr, "patch", "save", "1")
+    council(mr, "seat", "task-1", "done", "tokens=20000")
+    subprocess.run([GIT, "-c", "core.autocrlf=false", "merge", "-q", "--no-ff", "-m", "merge main", "side"], cwd=mr,
+                   check=True, capture_output=True, env=dict(GIT_ENV, GIT_COMMITTER_DATE="2099-01-01T00:00:00 +0000"))
+    write(os.path.join(mr, "gate.log"), "left by a gate\n")
+    code, out, err = council(mr, "seat", "task-2", "queued")
+    check("seat: after a round, a merge of main brings z.txt in — the next start names gate.log as outside a round, "
+          "never z.txt", code == 0 and "council: 1 file(s) changed since the last saved round" in err
+          and "council:   gate.log\n" in err and "z.txt" not in err, out + err)
+    os.remove(os.path.join(mr, "gate.log"))
+    council(mr, "seat", "task-2", "running", "agent=b2")
+    write(os.path.join(mr, "c.txt"), "c\n")
+    write(os.path.join(mrun, "report-2.md"), PATCH_HEAD.format(cause="none", removed="none", extra="")
+          .replace("src/pay.py", "c.txt"))
+    code, out, err = council(mr, "patch", "save", "2")
+    saved = read(os.path.join(mrun, "patches", "T2-1.patch")) if os.path.exists(os.path.join(mrun, "patches",
+                                                                                            "T2-1.patch")) else ""
+    check("patch save: the next round holds the builder's c.txt and leaves out what the merge brought in, saying so",
+          code == 0 and "c.txt" in saved and "z.txt" not in saved
+          and "patch: 1 file(s) a merge brought in after the last round are left out of this round: z.txt" in out,
+          out + err + saved)
+
+
+@part("lifecycle")
 def runs_needs_note_ends(tmp):
     # A NEEDS: note on a seat ends when the seat has run again and is recorded done with no note: before, the note
     # outlived its rerun, so seats.tsv, council tree and the pack showed a stop the builder had since got past.
@@ -9523,12 +9671,13 @@ def runs_status_card_owed_once(tmp):
     council(sc, "seat", "w1", "queued")
     check("card: a queued seat is no dispatch — nothing is due", not os.path.exists(due))
     _, _, err = council(sc, "seat", "w1", "running", "agent=k1")
-    check("card: the run's first dispatch marks its card due, with the reminder", read(due) == "due\n"
-          and "first dispatch of this run" in err, err)
+    check("card: the run's first dispatch marks its card due, with the reminder, keeping the card's Status: words "
+          "the seat printed", read(due).startswith("due\nRunning.")
+          and "first dispatch of this run" in err and "\nStatus: " + read(due).split("\n")[1] in err, err)
     code, out, err = council(sc, "run", "turn-end", "--session", "sK")
     check("turn end: while the card is due, the Chair is sent back once to show it — a seat still working or not",
           code == 2 and out.startswith("Small Council: Run %s made its first dispatch" % sname)
-          and "council status --widget --run " + sname in out and "now waits" not in out and read(due) == "reminded\n",
+          and "council status --widget --run " + sname in out and "now waits" not in out and read(due).startswith("reminded\nRunning."),
           out + err)
     code, out, err = council(sc, "run", "turn-end", "--session", "sK")
     check("turn end: ... and only once", code == 0 and not out, out + err)
@@ -9847,6 +9996,37 @@ def old_runs_refused(tmp):
     code, out, err = council(old, "run", "close", "--status", "abandoned")
     check("run close: a run on the old engine's mode still closes", code == 0 and "status: abandoned" in read(st),
           out + err)
+
+
+@part("lifecycle")
+def old_run_paused_by_open(tmp):
+    """A run an older version left in progress blocked every new run until it was closed by hand (twice, in real
+    projects). council run open now closes such a run paused itself, says so in one line with where its files are,
+    and opens the new run; a run this version can resume still blocks it, as before."""
+    repo = new_repo(tmp, "old-run-open")
+    write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+    old = council(repo, "run", "open", "council-plan")[1].strip().splitlines()[-1]
+    name, st = os.path.basename(old), os.path.join(old, "session-state.md")
+    write(st, read(st).replace("phase: convene", "phase: brief"))     # as the old engine left it, mid-Brief
+    code, out, err = council(repo, "run", "open", "council-review")
+    new = out.strip().splitlines()[-1] if out.strip() else ""
+    said = [line for line in err.splitlines() if name in line]
+    check("run open: an older version's run left in progress is closed paused, in one line naming why and where its "
+          "files are, and the new run opens",
+          code == 0 and "status: paused" in read(st) and len(said) == 1 and "closed it paused" in said[0]
+          and "it entered brief" in said[0] and old.replace("\\", "/") in said[0].replace("\\", "/")
+          and os.path.isdir(new) and new != old, out + err)
+    check("run open: stdout is still the new run's path alone", out.strip() == new, out)
+    made = {f: os.stat(os.path.join(new, f)).st_mtime_ns for f in ("brief.md", "run-plan.tsv", "session-state.md")}
+    check("run open: a new run's brief and plan are written before its state, so no run open in between can take it "
+          "for an older version's run (no brief.md) and pause it",
+          made["brief.md"] <= made["session-state.md"] and made["run-plan.tsv"] <= made["session-state.md"], str(made))
+    council(repo, "run", "close", "--run", os.path.basename(new), "--status", "abandoned")
+    keep = council(repo, "run", "open", "council-plan")[1].strip().splitlines()[-1]
+    code, out, err = council(repo, "run", "open", "council-review")
+    check("run open: a run this version can resume still blocks a new one, and is left in progress",
+          code == 2 and "a run is already in progress on this working tree (%s)" % os.path.basename(keep) in err
+          and "status: in-progress" in read(os.path.join(keep, "session-state.md")), out + err)
 
 
 @part("reports")
@@ -10541,6 +10721,39 @@ def book_in_doctor(tmp):
 
 
 
+@part("book")
+def book_rulings_note_in_doctor(tmp):
+    """A design ruling the owner gave in chat, outside a run, was forgotten and argued again. council-init's note in
+    CLAUDE.md now tells every session to add such a ruling to the decisions log at once; council doctor names a note
+    written before that line (team sharing), and says nothing of a note that carries it or of no note at all."""
+    def finding(out, text):
+        lines = out.splitlines()
+        at = next((i for i, line in enumerate(lines) if line.startswith("WARN") and text in line), None)
+        return "" if at is None else lines[at] + "\n" + (lines[at + 1] if at + 1 < len(lines) else "")
+
+    repo = setup_repo(tmp, "rulings-note", {"a.py": "1\n"})
+    council(repo, "init", "scaffold", "--quick")
+    cfg = os.path.join(repo, ".council", "council.config.md")
+    write(cfg, read(cfg).replace("- sharing: just me", "- sharing: team"))     # a quick setup keeps it to you
+    code, out, err = council(repo, "doctor")
+    check("doctor: no Small Council note at all says nothing of the rulings line", "is an older one" not in out,
+          out + err)
+    old = "<!-- small-council:begin -->\n## Small Council\nThis repo uses the Small Council.\n<!-- small-council:end -->\n"
+    write(os.path.join(repo, "CLAUDE.md"), "# Project\n\n" + old + "\nAfter the note: our decisions log lives here.\n")
+    code, out, err = council(repo, "doctor")
+    said = finding(out, "is an older one")
+    check("doctor: an older note (no rulings line inside it, whatever the file says outside it) is a WARN naming the "
+          "file and a council-init refresh",
+          code == 0 and "CLAUDE.md" in said and "decisions log" in said and "council-init refresh" in said, out + err)
+    page = read(os.path.join(ROOT, "skills", "council-init", "SKILL.md"))
+    block = page[page.index("<!-- small-council:begin -->"):page.index("<!-- small-council:end -->")]
+    note = "\n".join(line.strip() for line in block.splitlines()) + "\n<!-- small-council:end -->\n"
+    write(os.path.join(repo, "CLAUDE.md"), "# Project\n\n" + note.replace("`<its path>`", "`.council/conventions.md`"))
+    code, out, err = council(repo, "doctor")
+    check("doctor: the note council-init writes today carries the rulings line, so doctor says nothing of it",
+          code == 0 and "is an older one" not in out, out + err)
+
+
 @part("build")
 def build_opens_with_the_pair(tmp):
     """A build's check at the end (D56): council run open council-implement writes its plan with the reader and the
@@ -10578,6 +10791,75 @@ def build_opens_with_the_pair(tmp):
     code, out, err = council(repo, "run", "plan", "check")
     check("run plan check: a build's plan with its task row and the pair passes, the pair not counted as builders a "
           "sonnet verifier would be weaker than (D51, D56)", code == 0 and "plan: valid · squad" in out, out + err)
+
+
+@part("build")
+def build_light_closes_on_its_path(tmp):
+    """A Light build (D83): /council's smallest depth is a Solo build (D42) with the reader's and the runner's rows
+    skipped, as references/run/light-build.md says — the Chair builds its one or two tasks itself from <run>/tasks.md,
+    with a before-and-after pair, the checks after each, and checks each part of the owner's request itself into
+    verify-self.md. Its plan passes as solo with no agent (and is refused while the pair is still selected); the
+    round saves with no build seat; council check finds the proof; the run closes complete with no warning, the audit
+    failing nothing for the seats it never started, and no builder pace is measured from a build with no builder."""
+    repo = small_council_repo(tmp, "light", "| unit | `test -f a.txt && echo '1 passed'` | grounding, verify | yes "
+                                             "| ok | `true` | none | - |\n")
+    code, run, err = council(repo, "run", "open", "council-implement")
+    run = run.strip().splitlines()[-1]
+    plan = read(os.path.join(run, "run-plan.tsv"))
+    solo = plan.replace("size\tsquad\t", "size\tsolo\t").replace("estimated-tokens\t<pending>",
+                                                               "estimated-tokens\t150000")
+    write(os.path.join(run, "run-plan.tsv"), solo)
+    kcode, kout, kerr = council(repo, "run", "plan", "check")
+    light = "".join(line for line in solo.splitlines(True) if not re.match(r"(context|budget)\t(reader|runner)\t", line))
+    light = re.sub(r"(?m)^(seat\t(?:reader|runner)\tdisposition\t)selected\t.*$",
+                   r"\1skipped\tLight: the main session checks each part itself (D83)", light)
+    write(os.path.join(run, "run-plan.tsv"), light)
+    pcode, pout, perr = council(repo, "run", "plan", "check")
+    check("run plan check: a Light build's plan — solo, the reader and the runner skipped, no task rows — is valid with "
+          "no agent; while the pair is still selected a solo plan is refused (D83)",
+          code == 0 and kcode == 1 and "Solo must not select delegated agents" in kout + kerr and pcode == 0
+          and "plan: valid · solo · 1 selected, 2 skipped · 0 agent run(s)" in pout, kout + kerr + pout + perr)
+    write(os.path.join(run, "ask.md"), "# Ask — greeting\nsource: said at the time (/council)\n\n## In your words\n"
+          "make the greeting say hello\n")
+    write(os.path.join(run, "tasks.md"), "# Tasks\n\n## Task Sequence\n### 1. Greeting\n| | |\n|---|---|\n"
+          "| **Depends on** | — |\n| **Serves** | \"make the greeting say hello\" |\n| **Owner** | `a.txt` |\n"
+          "| **Touches** | `a.txt` |\n| **Done when** | The greeting says hello. |\n")
+    council(repo, "state", "phase=prepare")
+    council(repo, "gate", "--all")
+    building(repo, "state", "phase=build", "baseline=unit: pass")
+    council(repo, "gate", "before-1", "--", "grep -q hello a.txt")
+    write(os.path.join(repo, "a.txt"), "hello\n")
+    council(repo, "gate", "after-1", "--", "grep -q hello a.txt")
+    write(os.path.join(run, "report-1.md"), "Cause: none\nOwner: a.txt\nRemoved: none\nAssumed: nothing\n")
+    scode, sout, serr = council(repo, "patch", "save", "1")
+    council(repo, "gate", "--all")
+    check("patch save: the Chair's own round in a Light build saves with no build seat (D42, D83)",
+          scode == 0 and "task 1 round 1 saved" in sout, sout + serr)
+    council(repo, "state", "phase=challenge")
+    write(os.path.join(run, "verify-self.md"), "# Self-check\n| # | Item | Verdict | Evidence |\n|---|---|---|---|\n"
+          "| 1 | make the greeting say hello | MET | a.txt:1; grep -q hello a.txt exit 0 |\n")
+    council(repo, "seat", "chair", "done", "agents=0")
+    council(repo, "state", "phase=deliver")
+    ccode, cout, cerr = council(repo, "check")
+    council(repo, "ask", "save")
+    log = ".council/logs/2026-12-08-greeting.md"
+    write(os.path.join(repo, log), "# Council Implementation Log — greeting\nRun: %s\n\n## Your request\n"
+          "| Part | You asked | Verdict | How it was shown |\n|---|---|---|---|\n| 1 | \"make the greeting say hello\" "
+          "| MET | grep -q hello a.txt |\n\n## Shortcuts and concessions\nnone\n" % os.path.basename(run))
+    council(repo, "state", "phase=learn", "deliverable=" + log)
+    code, out, err = council(repo, "run", "close")
+    audit = read(os.path.join(run, "audit.md"))
+    closed = [e for e in events(run) if e[3] == "run.closed"]
+    check("council check: a Light build's task is proved by its own before-and-after pair, with no runner (D83)",
+          ccode == 0 and "Checked by machine:" in cout and "no proof pair" not in cout, cout + cerr)
+    check("run close: a Light build closes complete with no warning, the audit failing nothing for the reader and the "
+          "runner it skipped, the Chair's own seat on record (D83)",
+          code == 0 and "complete" in out and closed and "warnings=" not in closed[-1][6]
+          and "\n0 failed," in audit and "Every seat on record: all 1 selected seat(s), the Chair's own included" in audit
+          and "Stages: convene > prepare > build > challenge > deliver > learn" in audit, out + err + audit[:2000])
+    check("run close: a Light build measures no builder pace — it had no builder — so the next quote is untouched (D81)",
+          not os.path.isfile(os.path.join(repo, ".council", "build-pace.tsv"))
+          and "- estimates:" not in read(os.path.join(repo, ".council", "council.config.md")), out + err)
 
 
 @part("build")
@@ -10633,6 +10915,10 @@ def build_measures_its_pace(tmp):
         builder(repo, run, 3, "p3")                                  # no usage report: no token figure
         retime(run, {("task-1", "running"): [0], ("task-1", "done"): [20], ("task-2", "running"): [30, 50],
                      ("task-2", "done"): [40, 64], ("task-3", "running"): [70], ("task-3", "done"): [100]})
+
+    def builders(pace):
+        """build-pace.tsv's builder rows (D81), not the whole runs' (D84)."""
+        return [line for line in read(pace).splitlines()[1:] if line.split("\t")[6:7] == ["builder"]]
 
     def closed(repo):
         to_deliver(repo)
@@ -10690,10 +10976,10 @@ def build_measures_its_pace(tmp):
           and "council: the next build's quote uses about 300k tokens (could reach 400k) and 24 minutes a task on "
           "inherit, from 3 tasks" in out, out + err + after)
     check("run close: the build's tasks are kept in the home's build-pace.tsv, one row each, with the model",
-          read(pace_path).splitlines() == ["date\trun\ttask\tmodel\ttokens\tminutes",
-                                           "%s\t%s\ttask-1\tinherit\t200000\t20.0" % (today, os.path.basename(run)),
-                                           "%s\t%s\ttask-2\tinherit\t400000\t24.0" % (today, os.path.basename(run)),
-                                           "%s\t%s\ttask-3\tinherit\t\t30.0" % (today, os.path.basename(run))],
+          read(pace_path).splitlines() == ["date\trun\ttask\tmodel\ttokens\tminutes\tkind\tchair",
+                                           "%s\t%s\ttask-1\tinherit\t200000\t20.0\tbuilder\t" % (today, os.path.basename(run)),
+                                           "%s\t%s\ttask-2\tinherit\t400000\t24.0\tbuilder\t" % (today, os.path.basename(run)),
+                                           "%s\t%s\ttask-3\tinherit\t\t30.0\tbuilder\t" % (today, os.path.basename(run))],
           read(pace_path))
 
     run = opened(repo, "sPace3")
@@ -10730,9 +11016,15 @@ def build_measures_its_pace(tmp):
           code == 0 and "about 150k tokens (could reach 150k) and 18 minutes a task on opus, from 1 task" in out
           and "builder=150k, verifier=80k (builder measured %s on opus, could reach 150k) # a guess" % today
           in read(config_path) and "- tasks take: 18 min (measured %s on opus, could reach 18)" % today in read(config_path)
-          and [line.split("\t")[3] for line in read(pace_path).splitlines()[1:]].count("inherit") == 4
-          and read(pace_path).splitlines()[-1].split("\t")[2:5] == ["task-1", "opus", "150000"],
+          and [line.split("\t")[3] for line in builders(pace_path)].count("inherit") == 4
+          and builders(pace_path)[-1].split("\t")[2:5] == ["task-1", "opus", "150000"],
           out + err + read(config_path) + read(pace_path))
+    last = read(pace_path).splitlines()[-1].split("\t")
+    check("run close: a build's complete close also adds the whole run's row (D84) — every agent's tokens, its "
+          "minutes, on the session's model, no Chair figure with no transcript — and says nothing of the Chair's "
+          "share it did not measure",
+          last[1:5] == [os.path.basename(run), "run", "inherit", "150000"] and last[6:] == ["implement", ""]
+          and "Chair's own work" not in out, out + err + read(pace_path))
 
     fixing = build("pace-fix", cfg)
     run = opened(fixing, "sPaceFix", "input=.council/reviews/2026-12-08-review.md")
@@ -10757,6 +11049,113 @@ def build_measures_its_pace(tmp):
     check("run close --status paused: a paused build writes no measured figure and says nothing of it",
           code == 0 and read(os.path.join(held, ".council", "council.config.md")) == cfg
           and "next build's quote" not in out + err, out + err)
+
+
+@part("lifecycle")
+def runs_priced_from_their_history(tmp):
+    """Honest prices for every kind of run (D84): `council run open` writes a review's, a plan's, a research run's, a
+    health pass's and a post-game's estimate from the project's own runs of that kind on the session's model, else
+    the kind's default, with the Chair's share in the total and on its own chair-tokens row (measured, else 30% of the
+    agents'), and says the quote; a complete close adds the run's agents' tokens, its minutes and the Chair's own
+    tokens to build-pace.tsv beside the builders' rows; figures on another model are not reused; a paused or abandoned
+    close adds nothing; a build's open says the Chair's share it adds."""
+    today = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+    repo = new_repo(tmp, "priced")
+    write(os.path.join(repo, ".council", "council.config.md"), "# Council config\n")
+    pace_path = os.path.join(repo, ".council", "build-pace.tsv")
+    ccfg = os.path.join(tmp, "priced-config")
+
+    def transcript(sid, model, size):
+        """The session's transcript: one main-thread call on this model, its context this size, at this moment."""
+        at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        write(os.path.join(ccfg, "projects", "eval-project", sid + ".jsonl"), json.dumps(
+            {"type": "assistant", "timestamp": at, "sessionId": sid, "message": {
+                "id": "m-" + sid + str(size), "model": model, "role": "assistant", "content": [],
+                "usage": {"input_tokens": size, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}})
+            + "\n")
+
+    def opened(mode, sid):
+        env = dict(session(sid), CLAUDE_CONFIG_DIR=ccfg)
+        code, out, err = council(repo, "run", "open", mode, "--alongside", env=env)
+        run = out.strip().splitlines()[-1] if out.strip() else ""
+        return code, run, err, (read(os.path.join(run, "run-plan.tsv")) if run else "")
+
+    def rows_of(plan):
+        return [line for line in plan.splitlines() if "\testimated-tokens\t" in line or "chair-tokens\t" in line]
+
+    want = {"council-review": ("650000", "150000"), "council-plan": ("325000", "75000"),
+            "council-research": ("520000", "120000"), "council-health": ("325000", "75000"),
+            "council-postgame": ("455000", "105000")}
+    for mode, (total, share) in want.items():
+        transcript("sPrice-" + mode[8:], "claude-opus-5-5", 1000)
+        code, run, err, plan = opened(mode, "sPrice-" + mode[8:])
+        pcode, pout, perr = council(repo, "run", "plan", "check", "--run", os.path.basename(run))
+        check("run open %s: with no history, its plan holds the kind's default for the agents plus 30%% for the "
+              "Chair (%s), the Chair's share on its own row, says the quote, and passes the plan check untouched"
+              % (mode, total),
+              code == 0 and pcode == 0 and "budget\trun\testimated-tokens\t%s\tthe agents " % total in plan
+              and "budget\trun\tchair-tokens\t%s\tthe Chair's own share, 30%% of the agents'" % share in plan
+              and "a default until this project's" in plan and "on opus are measured" in plan
+              and "council: the quote for this " in err and "on its own line" in err, err + "\n".join(rows_of(plan))
+              + pout + perr)
+        council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    check("run close --status abandoned: a run given up on adds nothing to the history", not os.path.exists(pace_path))
+
+    transcript("sPriceOne", "claude-opus-5-5", 1000)
+    code, run, err, plan = opened("council-review", "sPriceOne")
+    name = os.path.basename(run)
+    write_plan(run, selected=("chair", "reader", "runner"), verification="self", estimated_tokens=650000)
+    for slug, agent, tokens in (("reader", "pa1", "300000"), ("runner", "pa2", "100000")):
+        write(os.path.join(run, "seats", slug + ".md"), "# %s\n## Index\nnone\n" % slug)
+        council(repo, "seat", slug, "running", "agent=" + agent, "--run", name)
+        council(repo, "seat", slug, "done", "agent=" + agent, "tokens=" + tokens, "--run", name)
+    council(repo, "run", "close", "--status", "paused", "--run", name, env={"CLAUDE_CONFIG_DIR": ccfg})
+    check("run close --status paused: a paused run adds nothing to the history", not os.path.exists(pace_path))
+    council(repo, "run", "resume", "--run", name, env=session("sPriceOne"))
+    to_deliver(repo, "--run", name)
+    transcript("sPriceOne", "claude-opus-5-5", 100000)                 # the Chair's context grew to 100k after the resume
+    code, out, err = council(repo, "run", "close", "--run", name, env={"CLAUDE_CONFIG_DIR": ccfg})
+    rows = read(pace_path).splitlines() if os.path.exists(pace_path) else []
+    cells_ = rows[-1].split("\t") if rows else []
+    check("run close: a review's complete close adds one row of its kind — its agents' 400k, its minutes and the "
+          "Chair's own 100k, on the session's model (opus) — and says the next review's quote",
+          code == 0 and rows[:1] == ["date\trun\ttask\tmodel\ttokens\tminutes\tkind\tchair"] and len(rows) == 2
+          and cells_[:5] == [today, name, "run", "opus", "400000"] and cells_[6:] == ["review", "100000"]
+          and re.fullmatch(r"[0-9]+\.[0-9]", cells_[5])
+          and "council: the next review's quote: about 400k tokens for the agents (could reach 400k), the Chair's "
+          "own work at 25% of the agents', and about " in out and "measured on 1 review on opus" in out,
+          out + err + "\n".join(rows))
+
+    transcript("sPriceTwo", "claude-opus-5-5", 1000)
+    code, run, err, plan = opened("council-review", "sPriceTwo")
+    check("run open review: the next review on the same model is quoted from the history — the agents' 400k and "
+          "the Chair's measured 25% (100k) in a 500k total, its could-reach, the minutes and where it came from",
+          code == 0 and "budget\trun\testimated-tokens\t500000\tthe agents 400k (could reach 400k), measured on 1 "
+          "review on opus, plus the Chair's own share" in plan
+          and "budget\trun\tchair-tokens\t100000\tthe Chair's own share, 25% of the agents'; agents" in plan
+          and "the quote for this review: about 500k tokens — the agents about 400k (could reach 400k) and the "
+          "Chair's own work about 100k (25% of the agents'), on its own line, and about " in err
+          and "measured on 1 review on opus" in err, err + "\n".join(rows_of(plan)))
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    transcript("sPriceSon", "claude-sonnet-4-6", 1000)
+    code, run, err, plan = opened("council-review", "sPriceSon")
+    check("run open review: a session on another model (sonnet) does not reuse opus's figures — the default, said so",
+          code == 0 and "budget\trun\testimated-tokens\t650000\t" in plan
+          and "a default until this project's reviews on sonnet are measured" in err, err + "\n".join(rows_of(plan)))
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    code, run, err, plan = opened("council-plan", "sPriceTwo")
+    check("run open plan: another kind of run is not quoted from the reviews' rows — a plan's own default",
+          code == 0 and "budget\trun\testimated-tokens\t325000\t" in plan, err + "\n".join(rows_of(plan)))
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
+    write(pace_path, read(pace_path) + "%s\told-build\trun\topus\t1000000\t90.0\timplement\t200000\n" % today)
+    code, run, err, plan = opened("council-implement", "sPriceTwo")
+    check("run open council-implement: a build's plan carries the Chair's measured share (20% of the builders' and "
+          "the pair's tokens) on a chair-tokens row for the Chair to fill in, and says it",
+          code == 0 and "# budget\trun\tchair-tokens\t<20% of the builders' and the pair's tokens>\tthe Chair's own "
+          "share, measured on 1 build on opus: uncomment it and add it to estimated-tokens" in plan
+          and "the Chair's own share of this build: 20% of the builders' and the pair's tokens, measured on 1 build "
+          "on opus" in err, err + plan[:1600])
+    council(repo, "run", "close", "--status", "abandoned", "--run", os.path.basename(run))
 
 
 @part("build")
@@ -11796,7 +12195,7 @@ def postgame_opens_with_the_pair(tmp):
           "run plan check untouched (D71)",
           code == 0 and pcode == 0 and "plan: valid · squad" in pout and "\tcouncil-postgame\t" in plan
           and "seat\treader\trole\tworker" in plan and "seat\trunner\trole\tworker" in plan
-          and "estimated-tokens\t500000" in plan and "\tmodel\t" not in plan, pout + perr + err + plan[:800])
+          and "estimated-tokens\t455000\tthe agents 350k" in plan and "\tmodel\t" not in plan, pout + perr + err + plan[:800])
     check("run open postgame: the brief is the review's with the post-game block, both roles word for word, the parts "
           "line for the Chair, no build or health block and no {{…}} left (D71)",
           "## This is a post-game: the finished work against the owner's request\n" in brief and len(roles) == 2

@@ -29,14 +29,17 @@ council — the Small Council's helper (Python 3.8+ and git)
                                          open a run for a mode, e.g. council-review (or review); prints its
                                          folder; a review's opens with its plan and brief.md, the reader and
                                          the runner; --code-root: the worktree the code is in, opened from
-                                         the main checkout
-  council run status [--all]             open runs, this tree's first (the last 20 with --all)
+                                         the main checkout; a run from before 2.0 left in progress here
+                                         is closed paused first, and said so
+  council run status [--all]             open runs, this tree's first (the last 20 with --all), and the
+                                         question each one waiting on the user saved
   council run close [--status complete|abandoned|paused]
                                          close the run (complete only once it came through Deliver);
                                          then its audit's FAIL lines and a reminder to show the user
                                          its closing card
   council run resume [--run <folder>]    carry on with an open run (a paused one too) in this session:
-                                         in progress again, this session recorded as its driver
+                                         in progress again, this session recorded as its driver; a run
+                                         waiting on the user prints its saved question, to ask again
   council run plan [check|show]          validate the run plan (Full size only once a decision of the
                                          user's is on record) · show its decisions in plain language
   council run events [show|check|repair] inspect, validate or mend (a torn last line) the run's event stream

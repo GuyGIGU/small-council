@@ -92,7 +92,8 @@ redirect to a file and read that.
    the plan, the logs or your own view goes in.
 6. **The estimate**, in plain terms: two agents check the work against each part of the request at
    once, one reading the code, one running it; you check every verdict before the owner sees it.
-   Tokens: the plan's `estimated-tokens` (500k; change it only with the reason in the plan). Time:
+   Tokens: as `council run open` said them, the Chair's share on its own line (change them only
+   with the reason in the plan). Time:
    the config's `- checks take:` minutes plus about 8 (no such line: about 20 minutes, and say the
    checks' time is not measured yet). Where the post-game will be saved.
 7. **Approval.** `/council-postgame`, or a yes to the offer, approves it while the config's
@@ -176,8 +177,9 @@ Prepare, and each part's citation.
 2. `council state phase=learn`, then `council run close`. Tell the owner its warnings and each FAIL
    line in plain words, and show the closing card once.
 3. Delete `<run>/scratch`, the runner's clones.
-4. End with the next move as one yes/no question (the template's table). Every hand-off continues
-   the same request file.
+4. End with the next move as one `Next:` yes/no question (the template's table;
+   `references/run/build-receipt.md`, The one next step). Every hand-off continues the same request
+   file.
 
 The owner can stop the run at any time: "give me what you have" is a partial delivery; "stop for
 tonight" is `council run close --status paused`, and `--status abandoned` is a stop for good.

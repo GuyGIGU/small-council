@@ -248,6 +248,21 @@ check("build (D80): no post-game question at the end of a build, no log line rec
       and "Post-game: offered" not in skill["council-implement"] and "Want a post-game?" not in build_receipt
       and "A build offers no post-game (D80)" in receipt_flat and "post-game question" not in skill["council"]
       and "work built outside the council, or when the owner asks" in flat(skill["council-postgame"]))
+check("endings (D85): every run's report ends with one Next: line, its rule said once in build-receipt.md (left open: "
+      "the fix; a build's uncommitted or unpushed work: commit and push, first; else the next step, or nothing) and "
+      "every mode's page points at it; a build offers no review beside it",
+      "### The one next step" in build_receipt and "Next: commit and push <branch>?" in receipt_flat
+      and "the first answer offered" in receipt_flat and 'Next: nothing — it is done.' in receipt_flat
+      and "Nor does it offer a review" in receipt_flat and "a Squad is usually right" not in receipt_flat
+      and "The next step, commit, push and PR: build-receipt.md, What follows the report." in impl_flat
+      and all("build-receipt.md`, The one next step" in flat(skill[mode]) for mode in
+              ("council-review", "council-research", "council-health", "council-postgame"))
+      and "build-receipt.md`, The one next step" in flat(skill["council-plan"]))
+check("rulings stick (D85): council-init's CLAUDE.md note tells every session to add the owner's rulings to the "
+      "decisions log at once, its path filled from council book, in the one marked block",
+      "in a council run or not, add it at once to the decisions log" in flat(skill["council-init"])
+      and "Fill the decisions log's path as `council book` prints it" in flat(skill["council-init"])
+      and skill["council-init"].count("<!-- small-council:begin -->") == 1)
 check("build quote (D81): names each agent's model (inherit said as the session's model, Fable builders with "
       "builder=opus recommended), prices each task at the measured figure and what a task could reach, its time from "
       "`- tasks take:` with the checks once before and once at the end; with no figure, or one measured on another "
@@ -308,6 +323,26 @@ check("builders together, extended (D82): a stopped builder never resumes in its
       and "judges the files the round wrote, not only its Touches" in parallel
       and "\"copy setup\": <command>" in config_template and "\"copy gates\": one at a time | together"
       in config_template and "| `copy.leaked` |" in read("references", "run", "event-stream.md"))
+light_page = flat(read("references", "run", "light-build.md"))
+check("Light (D83): /council's smallest depth and council-implement's offer both point at light-build.md, which "
+      "keeps the parts, the restore point, the checks, a pair per task, the Chair's own check of each part, the "
+      "report and its undo line, offers the full council once in the quote and ends Light on what it finds; a "
+      "question on the whole project's quality routes to the health pass, not a review",
+      "**Light** (two tasks at most, a handful of files, one existing way, nothing hard to undo, no new design or "
+      "fork)" in flat(skill["council"]) and "references/run/light-build.md" in flat(skill["council"])
+      and "Findings or gaps Light's size: offer Light" in impl_flat
+      and "references/run/light-build.md" in impl_flat
+      and all(p in light_page for p in (
+          "size `solo`", "`council restore point`", "`<run>/tasks.md`", "`## Your request`",
+          "**Every task records its before-and-after pair**", "`<run>/verify-self.md`",
+          "MET, PARTLY MET, NOT MET or CAN'T TELL", "`council seat chair done agents=0`", "the Undo line",
+          "about 100k a task", "say 'full council' for a reader and a runner", "## Found on the way: Light ends"))
+      and "light-build.md" in read("references", "run", "resume.md")
+      and "Light build (D83" in read("references", "templates", "run-plan-implement.tsv")
+      and "is the code quality any good?" in description(skill["council-health"])
+      and "not a code review" in description(skill["council-health"])
+      and "council-health's" in description(skill["council-review"])
+      and "quality or health is council-health's question" in flat(skill["council"]))
 resume_doc = read("references", "run", "resume.md")
 check("resume.md: resuming a run records this session as its driver (council run resume), and a run from before 2.0 "
       "is closed paused and started again, its record still readable (D77)",
@@ -348,7 +383,8 @@ check("review: with no council, it reads quick-setup.md and runs the quick setup
       "setup once, at the end (D43, D48)",
       "${CLAUDE_PLUGIN_ROOT}/references/run/quick-setup.md" in review_convene
       and "`council init scaffold --quick`" in review_convene
-      and "one last line, once: `/council-init` does the full setup" in flat(skill["council-review"].split("## 6. Learn", 1)[-1])
+      and "one line, once, just before the Next line: `/council-init` does the full setup"
+      in flat(skill["council-review"].split("## 6. Learn", 1)[-1])
       and "makes its folder" in flat(read("references", "run", "quick-setup.md")))
 check("init: the mechanical part of setup is council init detect and council init scaffold, and setup writes no card",
       "`council init detect`" in skill["council-init"] and "`council init scaffold`" in skill["council-init"]

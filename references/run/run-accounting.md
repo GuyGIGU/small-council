@@ -49,6 +49,22 @@ review's under 16,000). It is never added to the agents' total or compared with 
 with no transcript to read makes it "at least"; no Python or no transcript at all: nothing is said, and
 nothing is guessed. Two runs open at once in one session each count the calls they share.
 
+**The quote** (D84, extending D81). A complete close of a review, a plan, a research run, a health pass, a
+post-game or a build that is not fix mode adds one row of its kind to the council home's `build-pace.tsv`:
+the agents' tokens (only when every seat's figure is whole), the run's minutes (pauses left out) and the
+Chair's own tokens above (only a whole figure), on the session's model (the one its transcript names, else
+`inherit`). `council run open` quotes the next run of that kind on that model from the last 20 such rows and
+writes the quote into the plan: `estimated-tokens` is the agents' middle figure plus the Chair's share, its
+reason naming what the agents could reach (the 80th percentile) and how many runs it came from, and
+`chair-tokens` holds the Chair's share on its own row: the middle of its measured share of the agents' tokens,
+else 30% of them. It says the quote in one line, the minutes too once measured; the Chair tells the owner the
+agents' figure and the Chair's own as two lines of one total. With no rows of that kind on that model the
+default, said as one: a review 500k, a plan 250k, a research run 400k, a health pass 250k, a post-game 350k,
+each the agents', plus the Chair's 30%. Rows on another model are never used. A build is quoted per task
+(D81); its plan gets the Chair's share as a commented `chair-tokens` row, a percentage the Chair works out on
+the builders' and the pair's figure, uncomments and adds to `estimated-tokens`. A paused or abandoned close
+adds nothing.
+
 ## Where it is written
 
 | File | What it holds |

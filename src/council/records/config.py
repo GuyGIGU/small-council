@@ -22,7 +22,7 @@ AGENT_CAP = 10
 SPACE = "[ \t\n\r\f\v]"  # sed's [[:space:]]
 MAX_PER_WORKER = 1000000
 # The roles `- estimates:` may name. The Chair still prices two: builder (a build's builder; 500k without it) and
-# verifier (a post-game's checker). review, plan and converge are read without complaint and price nothing (D56, D60).
+# verifier. review, plan and converge are read without complaint and price nothing: runs are priced from history (D84).
 ESTIMATE_ROLES = ("review", "plan", "builder", "verifier", "converge")
 BOM = "﻿"
 
@@ -286,9 +286,9 @@ MAX_MINUTES = 1440                               # a day: the longest the checks
 
 
 def minutes(raw: str) -> int | None:
-    """A checks' time as written ('25', '25 min', '25 minutes'): a whole number of minutes from 1 to 1440, else None."""
-    found = re.fullmatch(r"([0-9]{1,12})[ \t]*(?:min|mins|minute|minutes)?", raw.strip(" \t"))
-    number = int(found.group(1)) if found else 0
+    """A checks' time as written ('25', '9.4', '25 min'): minutes from 1 to 1440, a part one rounded up; else None."""
+    found = re.fullmatch(r"([0-9]{1,12})(?:\.([0-9]{1,9}))?[ \t]*(?:min|mins|minute|minutes)?", raw.strip(" \t"))
+    number = int(found.group(1)) + bool((found.group(2) or "").strip("0")) if found else 0
     return number if 1 <= number <= MAX_MINUTES else None
 
 

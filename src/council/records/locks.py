@@ -102,6 +102,15 @@ def release(lock: str | Path) -> bool:
     return True
 
 
+def release_mine(lock: str | Path) -> bool:
+    """Release the lock only when this process holds it (its owner file names this pid); another's is left."""
+    try:
+        mine = (Path(lock) / "owner").read_bytes().split()[:1] == [str(os.getpid()).encode()]
+    except OSError:
+        return False
+    return mine and release(lock)
+
+
 def reclaim(lock: Path, recovery: Path, owner: str) -> bool:
     """A stale lock cleared through <lock>.recover (a stale .recover first); True when this call cleared it."""
     if stale(recovery):

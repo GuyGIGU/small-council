@@ -3,10 +3,13 @@
 # session's own check of each serious finding they make. Add the four task-<n> rows below once per
 # task (none in a Solo build, where you build), and set estimated-tokens: each task's builder at the
 # config's builder= figure (500000 without one: council-implement, section 1, step 6) plus
-# 500000 for the pair, and say why. A finding on a protected subject: add the verifier's rows, add
-# its tokens, and set verification to independent. A Small request in /council, where the main session reads
+# 500000 for the pair, plus the Chair's share on the chair-tokens row below (D84), and say why.
+# A finding on a protected subject: add the verifier's rows, add its tokens, and set verification
+# to independent. A Small request in /council, where the main session reads
 # the diff itself: the reader's disposition skipped with why, its context and budget rows deleted, and 250000
-# for the runner alone.
+# for the runner alone. A Light build (D83, references/run/light-build.md), where the main session builds and checks
+# each part itself: size solo, estimated-tokens its own, both the reader's and the runner's disposition skipped with
+# why, their context and budget rows deleted, and no task rows.
 kind	id	field	value	reason
 schema	plan	version	1	versioned run-plan contract
 run	run	id	{{RUN}}	bind this plan to its run folder
@@ -16,7 +19,8 @@ assessment	run	risk	medium	a build changes the project; the restore point takes 
 assessment	run	complexity	medium	tasks one at a time, then two agents on the whole change
 assessment	run	uncertainty	medium	what the change really does is what the pair finds out
 budget	run	agent-cap	{{AGENT_CAP}}	project cap from council.config.md, default 10
-budget	run	estimated-tokens	<pending>	the tasks' builders, plus the pair (about 500k)
+budget	run	estimated-tokens	<pending>	the tasks' builders, plus the pair (about 500k), plus the Chair's share
+{{CHAIR_ROW}}
 verification	run	level	self	the main session checks each serious finding against the code itself
 seat	chair	disposition	selected	the main session runs the build, checks the findings and writes the report
 seat	chair	role	chair	the one head

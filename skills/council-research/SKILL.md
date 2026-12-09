@@ -47,8 +47,8 @@ for** a one-file lookup (just read it), or re-opening something the owner alread
    migration): uncomment the plan's `designer-2` rows and add their tokens. Then
    `council run plan check`.
 4. **The estimate**, in plain terms: one agent (two, working apart, when the choice is hard to
-   undo) reads the book and the code and answers; you check every claim the answer rests on. Tokens:
-   the plan's `estimated-tokens`; time: about 10 minutes.
+   undo) reads the book and the code and answers; you check every claim the answer rests on. Tokens and
+   time: as `council run open` said them, the Chair's share on its own line (no minutes: about 10).
 5. **Approval.** `/council-research`, or the owner's word to go ahead, approves it while the
    config's `approve without asking` reaches squad and the estimate is within any token ceiling they
    gave. Otherwise ask, with `council state waiting="<the question>"`; on their yes,
@@ -128,7 +128,9 @@ for** a one-file lookup (just read it), or re-opening something the owner alread
    ```
 2. `council state deliverable=<path>`.
 3. **In chat:** the answer and its confidence; the three strongest pieces of evidence; your
-   decisions as consequences; the cost against the estimate; the path and the next step.
+   decisions as consequences; the cost against the estimate; the path. Last, one `Next:` line,
+   the step its What this changes suggests (`${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`,
+   The one next step).
 
 ## 6. Learn and close
 

@@ -279,6 +279,20 @@ def has_note(data: bytes | None) -> bool:
     return any(NOTE_BEGIN.match(line) for line in (data or b"").split(b"\n"))
 
 
+def notes_without(home: str, words: bytes) -> list[str]:
+    """The CLAUDE.md and AGENTS.md (as rows names them) whose council-init note does not carry words: an older note."""
+    root, found = os.path.dirname(home), []
+    for folder in note_folders(root):
+        for name in NOTES:
+            lines, inside, said = (paths.contents(folder + "/" + name) or b"").split(b"\n"), False, b""
+            for line in lines:
+                inside = (inside or bool(NOTE_BEGIN.match(line))) and not NOTE_END.match(line)
+                said += line + b" " if inside else b""
+            if said and words not in b" ".join(said.split()):
+                found.append(name if folder == root else folder + "/" + name)
+    return found
+
+
 def note_folders(root: str) -> list[str]:
     """Where council-init may have written its note: the main checkout, and this working tree when the
     session sits in another one."""

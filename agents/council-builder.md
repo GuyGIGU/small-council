@@ -85,6 +85,10 @@ files, run `council patch hold <n>`, so nothing half-done stays on them. At a ga
 (your page, step 5) the reason is
 `task <n> — <gate> failed three times: <what>`.
 
+If the harness refuses the report's write, reply instead with `UNWRITTEN <absolute run folder>/report-<n>.md`
+as the first line and the whole report after it, head first: no round is saved, and the Chair saves the
+file and runs `council patch save <n>`.
+
 A hook checks your stop: the report is there, the helper reads its head, a round of task <n> was
 saved from that head, and a `NEEDS: fix` line carries all four parts. If it sends you back, fix what
 it names and reply again with your one line.

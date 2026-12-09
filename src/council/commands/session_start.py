@@ -18,14 +18,16 @@ AREAS = 5            # the stale areas the banner names; council map status list
 FIELD = 40           # a state field the banner prints is one line of at most this many characters …
 PATH = 300           # … a folder, this many: a run's state can't carry lines that read as the plugin speaking
 MORE = "were running when that session ended (they are gone: resume.md says what to do with them)"
+WAITS = (" It waits on the owner's answer to a question it saved (council run status shows it): when you carry it on, "
+         "ask that question again, word for word, before anything else.")
 RESUME = "references/run/resume.md"    # the rules for carrying a run on, named wherever a run is to be gone on with
 RUN_LINES = {   # one open run of this tree's or this session's, by what it is to this session
     "paused": ("- PAUSED COUNCIL RUN: {seen}. Resume it only when the user asks: council run resume --run {name}, then "
-               "re-invoke the {skill} skill and read its session-state.md.{resume}{away}"),
+               "re-invoke the {skill} skill and read its session-state.md.{resume}{waits}{away}"),
     "driving": ("- CONTEXT WAS JUST COMPACTED DURING A COUNCIL RUN: {where}). Re-invoke the {skill} skill, read "
                 "{dir}/session-state.md (and ask.md, if present), {redo}, and continue from there."
                 "{resume}{seats} Do not restart, do not re-dispatch seats that are running or done (wait for their "
-                "notifications), do not skip the completeness check.{runflag}"),
+                "notifications), do not skip the completeness check.{waits}{runflag}"),
     "alongside": ("- Also open {at}, opened alongside by this same session: {name} ({skill}, phase {phase}). It is "
                   "yours too — pass --run {name} to every council command meant for it."),
     "not mine": ("- Also open on this working tree, not this session's run: {name} ({skill}, phase {phase}). Leave it "
@@ -35,14 +37,15 @@ RUN_LINES = {   # one open run of this tree's or this session's, by what it is t
         "driving it before /clear, carry on: council run resume --run {name}, then re-invoke the {skill} skill and "
         "read its session-state.md; its workers died with the old session (resume.md says what to do with seats "
         "marked running).{resume} Otherwise it may still be live in another session: leave it, and don't resume it, "
-        "re-dispatch its seats or close it unless the user says so.{runflag}"),
+        "re-dispatch its seats or close it unless the user says so.{waits}{runflag}"),
     "live": ("- COUNCIL RUN OPEN, updated in the last 2 hours by another session: {seen}. It may still be running in "
              "that session: leave it, and don't resume it, re-dispatch its seats or close it. If the user says that "
-             "session has ended: council run resume --run {name}, then re-invoke the {skill} skill.{resume}{runflag}"),
+             "session has ended: council run resume --run {name}, then re-invoke the {skill} skill."
+             "{resume}{waits}{runflag}"),
     "unfinished": ("- UNFINISHED COUNCIL RUN: {seen}.{seats} Before new council work, ask the user whether to resume "
                    "it (council run resume --run {name}, then re-invoke the {skill} skill and read its "
                    "session-state.md) or close it (council run close --run {name} --status abandoned)."
-                   "{resume}{runflag}"),
+                   "{resume}{waits}{runflag}"),
     "old": ("- COUNCIL RUN FROM AN OLDER VERSION: {seen}. It can't be carried on: {old}, and this version no longer "
             "runs that path. Tell the user; on their word {close} and start the work again with the {skill} skill. Its "
             "record stays readable (council status --run {name})."),
@@ -238,6 +241,7 @@ def _described(r: runs.Listed, at: str, sid: str, event: str, driving: str, here
                                        "for this one." % said["name"] if here_n > 1 else "")
     said["at"] = "in another working tree (%s)" % _flat(at, PATH) if said["away"] else "on this working tree"
     said["redo"] = _method(phase)
+    said["waits"] = WAITS if _asks(r.folder) else ""
     said["old"] = _old(r.folder)
     said["close"] = ("leave it paused" if r.status == "paused" else
                      "close it paused (council run close --run %s --status paused)" % said["name"])
@@ -256,6 +260,13 @@ def _described(r: runs.Listed, at: str, sid: str, event: str, driving: str, here
         seats = _flat(runs.seat_summary(where.native(r.folder), working), PATH)
         said["seats"] = " Seats — %s." % seats if seats else ""
     return RUN_LINES[kind].format(**said)
+
+
+def _asks(folder: str) -> bool:
+    """Whether the run waits on the owner's answer to a question it saved (its waiting: field)."""
+    with contextlib.suppress(Exception):
+        return bool(state.field(state.text(Path(where.native(folder))), "waiting"))
+    return False
 
 
 def _method(phase: str) -> str:

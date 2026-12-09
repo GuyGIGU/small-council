@@ -147,6 +147,31 @@ class PaceFileTest(support.Scratch):
         self.assertEqual([pace_file.measured_on(n) for n in ("2026-12-08 on Opus, could reach 30", "2026-12-08", "")],
                          ["opus", "", ""])
 
+    def test_an_older_six_column_file_reads_as_builder_rows(self) -> None:
+        home = self.tmp
+        pace_file.path(home).write_bytes(b"date\trun\ttask\tmodel\ttokens\tminutes\n"
+                                         b"D\tr1\ttask-1\topus\t200000\t20.0\nD\tr1\ttask-2\topus\t\t\n")
+        self.assertEqual(pace_file.rows(home), [pace_file.Row("D", "r1", "task-1", "opus", 200000, 20.0)])
+        pace_file.add(home, [pace_file.Row("E", "r2", "run", "opus", 400000, 12.0, "review", 90000)])
+        self.assertEqual(pace_file.path(home).read_bytes().decode().splitlines(),
+                         ["date\trun\ttask\tmodel\ttokens\tminutes\tkind\tchair",
+                          "D\tr1\ttask-1\topus\t200000\t20.0\tbuilder\t",
+                          "E\tr2\trun\topus\t400000\t12.0\treview\t90000"])
+
+    def test_each_kind_keeps_its_own_twenty_and_a_run_replaces_only_its_kind(self) -> None:
+        home = self.tmp
+        tasks = [pace_file.Row("D", "b%02d" % n, "task-1", "opus", n + 1, None) for n in range(20)]
+        runs = [pace_file.Row("D", "r%02d" % n, "run", "opus", n + 1, 5.0, "review", 1000) for n in range(22)]
+        pace_file.add(home, tasks + runs)
+        kept = pace_file.rows(home)
+        self.assertEqual(len(pace_file.pooled(kept, pace_file.BUILDER, "opus")), 20)
+        self.assertEqual([r.tokens for r in pace_file.pooled(kept, "review", "opus")], list(range(3, 23)))
+        pace_file.add(home, [pace_file.Row("E", "b05", "run", "opus", 7, 1.0, "implement", None)])
+        kept = pace_file.rows(home)
+        self.assertEqual([(r.kind, r.task) for r in kept if r.run == "b05"],
+                         [("builder", "task-1"), ("implement", "run")])
+        self.assertEqual(pace_file.pooled(kept, "review", "sonnet"), [])
+
 
 class StatusPaceTest(support.Scratch):
     def snap(self, seats: dict[str, str], planned: tuple[str, ...] = (), mode: str = "council-implement",

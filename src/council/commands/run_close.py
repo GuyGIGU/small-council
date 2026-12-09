@@ -78,11 +78,11 @@ def _close(run: Path, status: str, lost: str, real: bool) -> None:
     close_report.claims_note(run, status)
     if status != "paused":
         _drop_copies(run)
-    codes = _complete(run, home) if status == "complete" else ""
+    chair = close_report.chair(run) if real and not lost else None      # before the run's row takes its figure
+    codes = _complete(run, home, chair) if status == "complete" else ""
     if real:
         detail = _detail(seat_list, totals)
         if not lost:
-            close_report.chair(run)
             event_note.append(run, "run.paused" if status == "paused" else "run.closed", "run", status,
                               detail + (";warnings=" + codes if codes else ""), "the run is closed, but its close "
                               "event could not be recorded — council run events check --run " + run.name)
@@ -172,8 +172,9 @@ def _finished(run: Path, lost: str) -> list:
     return added
 
 
-def _complete(run: Path, home: str) -> str:
-    """A complete close's warnings, request and build log, and a build's measured pace: the warning codes."""
+def _complete(run: Path, home: str, chair: int | None) -> str:
+    """A complete close's warnings, request and build log, a build's measured pace, and the run's own row in the
+    project's history, with the Chair's figure (D84): the warning codes."""
     found = closing.warnings(run)
     for _, line in found:
         cli.warn("council: " + line)
@@ -188,5 +189,9 @@ def _complete(run: Path, home: str) -> str:
         pace = build_pace.record(run, home)
         if pace:
             cli.say(pace)
+    from council.commands import run_price                # every priced kind's close measures the run (D84)
+    priced = run_price.measure(run, home, chair)
+    if priced:
+        cli.say(priced)
     return ",".join(code for code, _ in found)
 

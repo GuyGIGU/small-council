@@ -6,7 +6,9 @@ on stdin, as a worker's and a verifier's stops are judged in the hook itself.
 Exit 0 lets it stop. Exit 1 sends it back once, with one line of reasons on stdout that the hook passes on.
 It lets through a BLOCKED reply (records.seat_files.blocked, as the seat gate reads a worker's) and a one-line
 NEEDS: reply whose NEEDS: fix form carries all four parts (build_seat's one pattern), once the files hold no edit
-outside a saved round (council patch hold takes them off). Any other reply must be the one line naming
+outside a saved round (council patch hold takes them off), and an UNWRITTEN <run>/report-<n>.md reply with the
+report after it: the harness refused the report's write, so the Chair saves it and the round. Any other reply must be
+the one line naming
 <run>/report-<n>.md: the report of the build seat running for this session, when one is, in its run; the report is
 there, records.report_head reads its head, task n's last saved round was saved from that head (council patch save
 ran on this report), and the files are still that round's tree — the files of the seat's own copy when the round was
@@ -38,6 +40,7 @@ WROTE = re.compile(r"(?:^|[^a-z])wrote[*_:]*\s+(.*)", re.IGNORECASE)
 REPORT = re.compile(r"(?<![A-Za-z0-9_.-])report-([0-9]+)\.md(?![A-Za-z0-9_/\\-]|\.[A-Za-z0-9]|\]\()")
 MARKS = "[]`\"'*_(< \t"
 DISPATCHED = re.compile(r"Seat:\s*(task-[0-9]+)")
+UNWRITTEN = re.compile(r"UNWRITTEN\b")
 
 
 def reason(raw: bytes) -> str:
@@ -59,6 +62,8 @@ def reason(raw: bytes) -> str:
     mine = _own(data)
     if build_seat.needs(lines[0]):
         return _needs(lines) or _unsaved(_building(cwd, session, mine))
+    if UNWRITTEN.match(lines[0].lstrip(LEAD)):
+        return _unwritten(lines)
     return _wrote(lines, cwd, _building(cwd, session, mine))
 
 
@@ -112,6 +117,17 @@ def _unsaved(seat: tuple[Path, int] | None) -> str:
             "%d, which keeps them in %s for the task's next builder, then reply again with your NEEDS: line"
             % (len(files), ", ".join(files[:5]) + (" …" if len(files) > 5 else ""), task,
                (patches.folder(run) / ("T%d-held.patch" % task)).as_posix()))
+
+
+def _unwritten(lines: list[str]) -> str:
+    """An UNWRITTEN reply (the harness refused the report's write): its first line names report-<n>.md and the whole
+    report follows, for the Chair to save there and run council patch save <n>."""
+    if not REPORT.search(lines[0]):
+        return ("an UNWRITTEN reply names the report on its first line: UNWRITTEN <absolute run folder>/report-<n>.md, "
+                "then the whole report, its head first")
+    if len(lines) < 2:
+        return "an UNWRITTEN reply carries the whole report after its first line, its head first — reply again with it"
+    return ""
 
 
 def _needs(lines: list[str]) -> str:
