@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from council.commands import cli, gate_list, patch_checks, resolve, task_slice
-from council.records import config, gate_table, map_file, patches, request, state, tasks
+from council.records import config, copies, gate_table, map_file, patches, request, seat_rows, state, tasks
 from council.records import home as where
 
 CEILING = 8000     # bytes of the whole printed pack, UTF-8, its last line included
@@ -42,17 +42,25 @@ def main(args: cli.Args, words: list[str]) -> int:
     held = patches.held(run, number)
     from council.commands import book    # the book's first three pages, read before anything else (D52)
     first = book.one_line(Path(run).parent.parent.as_posix())
-    heading = ["# Task pack — task %d · %s" % (number, named), first] + _where(run) + [""] + [
+    heading = ["# Task pack — task %d · %s" % (number, named), first] + _where(run, number, content) + [""] + [
         "Held: %s — the edits task %d's last builder left in no round, taken off the files; put them back before the "
         "first edit: council patch apply %d --held" % (held.as_posix(), number, number), ""] * held.is_file()
     cli.say_all(fit(heading, parts(run, found)))
     return 0
 
 
-def _where(run: Path) -> list[str]:
-    """Under the heading: the run folder as the helper prints a run, the code root, and what the task's next round
-    is judged against — what council patch save diffs it from with no --base."""
+def _where(run: Path, number: int, content: str) -> list[str]:
+    """Under the heading: the run folder as the helper prints a run, the code root (a seat's own copy when it has one,
+    D82, with the tasks building beside it and what they touch), and what the task's next round is judged against —
+    what council patch save diffs it from with no --base."""
     from council.commands import patch    # patch save's own start, once a pack is built
+    held = copies.of(run, "task-%d" % number)
+    if held:
+        return ["Run folder: %s" % Path(run).as_posix(),
+                "Code root: %s — task-%d's own copy of the project (D82): work there and nowhere else, and run each "
+                "gate in it: council gate <name> --seat task-%d" % (held.path, number, number),
+                "Judged against: the commit the copy was made at, %s (council patch save %d saves from the copy)"
+                % (held.commit[:12], number)] + _beside(run, held, content)
     last, start = patch.since(run, patches.rounds(run))
     if last:
         against = "the last saved round's tree, %s — task %d round %d (%s.patch)" % (
@@ -63,6 +71,20 @@ def _where(run: Path) -> list[str]:
                    "--base <rev> names one")
     return ["Run folder: %s" % Path(run).as_posix(), "Code root: %s" % (resolve.field(run, "code-root") or "here"),
             "Judged against: %s" % against]
+
+
+def _beside(run: Path, held: copies.Copy, content: str) -> list[str]:
+    """The tasks of the same wave (queued or running, each in its own copy made from the same files) and the files their
+    Touches name: the builder changes none of
+    them, and an interface one of them uses is not changed under it."""
+    touches = {one.number: one.rows.get("touches") or "no Touches row" for one in tasks.read(content)}
+    found = [(tasks.number(one.seat), one.seat) for one in copies.wave(run, held)
+             if seat_rows.cell(run, one.seat, "state") in ("queued", "running")]
+    if not found:
+        return []
+    return ["Beside you: %s — built at the same time, each in its own copy. Change none of their files; if an "
+            "interface they use must change, stop with NEEDS: <what>" % "; ".join(
+                "%s (Touches: %s)" % (seat, touches.get(number, "not in the plan")) for number, seat in found)]
 
 
 def parts(run: Path, found: task_slice.Slice) -> list[list[str]]:

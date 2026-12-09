@@ -98,7 +98,8 @@ council — the Small Council's helper (Python 3.8+ and git)
   council gate --all [--at grounding|verify] [--rerun]   the configured gates, one call per run at a time
                                          (a second: exit 2); one green on this same tree runs only with --rerun,
                                          and so does one with nothing changed under its Covers paths since
-  council gate … --seat <slug>           a seat's own run (a builder's), in the working tree it calls from
+  council gate … --seat <slug>           a seat's own run (a builder's): in its copy when it has one (D82),
+                                         its outputs under <run>/gates/<slug>/; else the working tree it calls from
   council gate … --timeout <time>        this call's time limit per gate (900, 15m). Without it: the
                                          largest of 3× the gate's green baseline, the config's
                                          "- gate time limit:" and 120 s; with neither, 9 min for a
@@ -122,7 +123,9 @@ council — the Small Council's helper (Python 3.8+ and git)
   council patch apply|revert <task> [--round <r>]
                                          put a saved round (the task's last unless --round) back on the code
                                          root's files, or take it off; refused, nothing changed, when it won't
-                                         go cleanly; no record changes
+                                         go cleanly; no record changes. A round saved in a seat's copy is joined
+                                         (a three-way merge against its base where git can), recorded, and the
+                                         copy dropped; a clash is refused, nothing changed
   council patch hold <task>              edits in no round → patches/T<n>-held.patch, off the files · apply <task> --held
   council context build task-<n>         a build task's orders from the run's files, printed (8,000 bytes at
                                          most): the task, its owner and slice, hard rules and memory, the
@@ -130,7 +133,10 @@ council — the Small Council's helper (Python 3.8+ and git)
                                          its files, and what was left out
   council tree                           the build's task tree: the request, the plan's tasks under the Serves
                                          quote each gives, with what they depend on, facts, proof, rounds,
-                                         Converge result and NEEDS:
+                                         Converge result and NEEDS:, then the tasks that may start together
+  council copy make|drop task-<n>        a build seat's own copy of the project (a worktree under the system's
+                                         temporary folder, kept by refs/council/copy/<run>/task-<n>), for builders
+                                         at once (D82) · copy: list
   council map status                     how far the map is behind HEAD, by area
   council map touch <dir>="<line>" …     the user's line for each top-level area, under today's
                                          ## Changes in the map; map-commit moves to HEAD once every

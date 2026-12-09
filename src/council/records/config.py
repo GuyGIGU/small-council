@@ -466,6 +466,9 @@ SETTINGS: dict[str, tuple[str, Callable[[str], bool]]] = {
     "models": ("builder=, review= and verifier=, each inherit, fable, opus, sonnet or haiku, and map= (setup's "
                "mapping workers: inherit, sonnet or haiku)", _models_read),
     "build tier": ("light or full", _one_of("light", "full")),
+    "builders at once": ("1, 2 or 3", lambda value: re.fullmatch(r"[1-3]", value) is not None),
+    "copy setup": ("a command run once in each builder's copy, such as npm ci", lambda value: bool(value.strip("` "))),
+    "copy gates": ("one at a time or together", _one_of("one at a time", "together")),
     "checking": ("one per batch or per task", _one_of(*CHECKING)),
     "open items": ("ask or fix now", _one_of("ask", "fix now")),
     "pushes": ("on, off or off until <YYYY-MM-DD>", _pushes_read),

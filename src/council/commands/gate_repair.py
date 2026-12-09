@@ -12,21 +12,22 @@ from council.commands import cli, resolve
 from council.records import config, repairs, seats
 
 
-def run_quietly(action: str, task: str, gate: str | None, run: str) -> tuple[int, str]:
-    """One `repair <action> <task> [<gate>] --run <run>`, with what it printed kept as the helper's $( … ) kept
-    it: a record's refusal too (2>&1), the other actions' dropped (2>/dev/null)."""
+def run_quietly(action: str, task: str, gate: str | None, run: str, copy: str = "") -> tuple[int, str]:
+    """One `repair <action> <task> [<gate>] --run <run> [--copy <seat>]`, with what it printed kept as the helper's
+    $( … ) kept it: a record's refusal too (2>&1), the other actions' dropped (2>/dev/null)."""
     from council.commands import script            # loaded on use: a gate with no repair trail never needs it
-    code, said, errors = script.captured("repair", [action, task] + ([gate] if gate is not None else []) + ["--run",
-                                                                                                            run])
+    code, said, errors = script.captured("repair", [action, task] + ([gate] if gate is not None else []) + [
+        "--run", run] + (["--copy", copy] if copy else []))
     return code, (said + errors if action == "record" else said).rstrip("\n")
 
 
-def trail(run: str, name: str) -> str:
+def trail(run: str, name: str, copy: str = "") -> str:
     """One gate's trail, "<state>\\t<task>\\t<seq>": none when the run keeps none, '' when it can't be read — a
-    fault of the trail's own never stops a gate (it is said once)."""
+    fault of the trail's own never stops a gate (it is said once). copy: the build seat whose own copy the gate runs in
+    (D82): its trail is its own, apart from the code root's and every other copy's."""
     if not repairs.kept(run):
         return "none\t-\t-"
-    code, said = run_quietly("trail", name, None, run)
+    code, said = run_quietly("trail", name, None, run, copy)
     if code != 0:
         cli.warn("council: the repair trail could not be read, so no stop applies to gate %s — council repair check"
                  % name)
@@ -60,9 +61,10 @@ def _home() -> str:
     return home.council_home()
 
 
-def record(run: str, name: str, code: int, gate_trail: str, same: bool) -> None:
+def record(run: str, name: str, code: int, gate_trail: str, same: bool, copy: str = "") -> None:
     """Record this gate's result on the build's repair trail, when it is one: never for a proof (before-,
-    after-, regress-), nor a failure the baseline already had."""
+    after-, regress-), nor a failure the baseline already had. copy: the build seat whose own copy it ran in (D82),
+    whose task the attempt counts under."""
     if resolve.field(Path(run), "mode") != "council-implement" or resolve.field(Path(run), "phase") != "build":
         return
     if name.startswith(("before-", "after-", "regress-")):
@@ -75,10 +77,10 @@ def record(run: str, name: str, code: int, gate_trail: str, same: bool) -> None:
         return
     if not gate_trail and repairs.kept(run):
         return                                   # unreadable: trail() has said so, once
-    task = _task(run, name, code, gate_trail)
+    task = _task(run, name, code, gate_trail, copy)
     if task is None:
         return
-    status, said = run_quietly("record", task, name, run)
+    status, said = run_quietly("record", task, name, run, copy)
     if status != 0:
         cli.say("repair: not counted — %s (council repair check)"
                 % (said[len("repair: "):] if said.startswith("repair: ") else said))
@@ -88,9 +90,10 @@ def record(run: str, name: str, code: int, gate_trail: str, same: bool) -> None:
         alert(run, "the build is blocked: tell the user what failed and what is left")
 
 
-def _task(run: str, name: str, code: int, gate_trail: str) -> str | None:
-    """The task id this attempt counts under, or None (said) when there is none."""
-    task, current = "", current_task(run)
+def _task(run: str, name: str, code: int, gate_trail: str, copy: str = "") -> str | None:
+    """The task id this attempt counts under (copy: the build seat whose own copy the gate ran in, whose task it is),
+    or None (said) when there is none."""
+    task, current = "", ("T" + copy[5:] if copy else current_task(run))
     parts = gate_trail.split("\t")
     if parts[0] in ("open", "allowed"):          # the trail's own task: a pass always closes it, and a failure
         task = parts[1] if len(parts) > 1 else ""  # counts there while the build is still on it
@@ -103,7 +106,7 @@ def _task(run: str, name: str, code: int, gate_trail: str) -> str | None:
         return None
     if not repairs.kept(run):
         return current
-    status, said = run_quietly("free", current, name, run)
+    status, said = run_quietly("free", current, name, run, copy)
     if status != 0:
         cli.say("repair: not counted — the repair trail can't be read: council repair check")
         return None

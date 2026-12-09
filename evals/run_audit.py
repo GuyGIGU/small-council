@@ -497,7 +497,21 @@ with tempfile.TemporaryDirectory(prefix="council-audit-") as temporary:
         ("2026-10-09T12:00:20Z", "run.phase_changed", "run", "challenge", "from=prepare"),
         ("2026-10-09T12:00:20Z", "gate.finished", "lint", "passed", "exit=0;seconds=1;empty=0"),
         ("2026-10-09T12:01:00Z", "run.closed", "run", "complete", "agent_runs=0")])
+    def copies_run(name, second):                                     # two builders' gates at once (D82)
+        return minimal_run(base, name, [
+            ("2026-10-09T13:00:00Z", "run.opened", "run", "council-review", "phase=convene"),
+            ("2026-10-09T13:00:30Z", "gate.finished", "unit", "passed", "exit=0;seconds=20;empty=0;copy=task-1"),
+            ("2026-10-09T13:00:31Z", "gate.finished", "unit", "passed", "exit=0;seconds=20;empty=0" + second),
+            ("2026-10-09T13:01:00Z", "run.closed", "run", "complete", "agent_runs=0")])
+    two_copies = copies_run("2026-10-09-130000-review", ";copy=task-2")
+    one_copy = copies_run("2026-10-09-140000-review", ";copy=task-1")
     before = fingerprint(base)
+    verdict, words = item(council(base, "run", "audit", "--run", str(two_copies))[1], "Checks one at a time")
+    check("checks one at a time: gates in two builders' own copies at once pass — one at a time per root (D82)",
+          verdict == "pass" and "2 gate run(s), never two at once in one root" in words, words)
+    verdict, words = item(council(base, "run", "audit", "--run", str(one_copy))[1], "Checks one at a time")
+    check("checks one at a time: two gates at once in one copy fail, as two in the code root do",
+          verdict == "FAIL" and re.search(r"unit \d\d:\d\d:11-\d\d:\d\d:31 ran while", words) and "was still running" in words, words)
 
     # The first real run's pattern: every known problem is named, and the rest passes.
     code, out, err = council(base, "run", "audit", "--run", str(run1), "--transcript", str(log1))

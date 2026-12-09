@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from council.commands import cli, gate_output
-from council.commands.gate_run import Call, Result, event, qname
+from council.commands.gate_run import Call, Result, event, outputs, qname
 from council.records import bytewise, gates, verdicts
 
 _HITS = re.compile(r"error|fail|exception|traceback|assert|panic|cannot|not found|undefined", re.IGNORECASE)
@@ -17,7 +17,7 @@ def said(call: Call, name: str, result: Result, secs: int, info: tuple, content:
     """Say why the gate failed; True when it names only the tests that failed at the baseline. info is
     (limit, where the limit came from, timed out, cmd ran nothing, its baseline was kept by this run)."""
     most, why, timed_out, never, fresh = info
-    code, out = result.code, gates.files(Path(call.run), gates.slug(name))[1].as_posix()
+    code, out = result.code, outputs(call, name)[1].as_posix()
     if code == 97:
         cli.say("gate %s: could not enter the code root: %s" % (name, call.top))
     if timed_out:                              # a hang: what it was doing last, and no baseline to compare
@@ -29,7 +29,7 @@ def said(call: Call, name: str, result: Result, secs: int, info: tuple, content:
                 if not line.startswith("council: TIMED OUT") and line.strip(gate_output.SPACE)]
         indent(kept[-8:], "    ")
         event(call.run, name, "failed", "exit=%d;seconds=%d;empty=0;timed_out=1" % (code, secs),
-              "gate failed, and its event was not recorded")
+              "gate failed, and its event was not recorded", call.copy)
         return False
     cannot = gate_output.could_not_run(code, content)
     module = gate_output.missing_module(content) if cannot.startswith("Python has no module") else ""
@@ -52,7 +52,7 @@ def said(call: Call, name: str, result: Result, secs: int, info: tuple, content:
     if not fresh and baseline[1].is_file():
         same = compare(baseline, content)
     event(call.run, name, "failed", "exit=%d;seconds=%d;empty=0" % (code, secs),
-          "gate failed, and its event was not recorded")
+          "gate failed, and its event was not recorded", call.copy)
     return same
 
 

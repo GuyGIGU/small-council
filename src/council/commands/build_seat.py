@@ -1,10 +1,12 @@
-"""The build seat (D42): `task-<n>` in a council-implement run, where a builder agent edits the project code of task
-n. One builder at a time: a build seat does not start while another is queued or runs, nor while a `NEEDS: fix`
-stop stands on its task or a task it depends on. Its `done` needs `report-<n>.md`, unless it stopped with a `NEEDS:`
-line. When one starts, the files changed since the run's last saved round are named. It also holds the one reader
-of a task's stop (stop_of) and of a NEEDS: line (needs, fix_at), which council tree, the pack and the builder's stop
-ask too. `council seat` and the agent gate ask it, as they ask `rounds` for a verifier. A Solo build records no
-build seat, so nothing here fires for it."""
+"""The build seat (D42, D82): `task-<n>` in a council-implement run, where a builder agent edits the project code of
+task n. Up to `- builders at once:` build seats may be queued or running together, each in its own copy of the project
+(council copy make), when every pair of them may run together (records.waves: neither depends on the other and their
+Touches share no file); with `- builders at once: 1`, or a seat in the code root, one builder at a time, as before. A
+build seat does not start while a `NEEDS: fix` stop stands on its task or a task it depends on. Its `done` needs
+`report-<n>.md`, unless it stopped with a `NEEDS:` line. When one starts, the files changed since the last saved round
+in its root are named. It also holds the one reader of a task's stop (stop_of) and of a NEEDS: line (needs, fix_at),
+which council tree, the pack and the builder's stop ask too. `council seat` and the agent gate ask it, as they ask
+`rounds` for a verifier. A Solo build records no build seat, so nothing here fires for it."""
 from __future__ import annotations
 
 import re
@@ -12,7 +14,8 @@ from pathlib import Path
 
 from council import git
 from council.commands import cli, resolve, task_slice
-from council.records import cells, events, gates, patches, paths, report_head, seat_rows, seat_write, seats, tasks
+from council.records import cells, copies, events, gates, patches, paths, report_head, seat_rows, seat_write
+from council.records import seats, tasks, waves
 from council.records import home as where
 
 SEAT = re.compile(r"task-([0-9]+)")
@@ -31,21 +34,95 @@ def task_of(run: Path, slug: str) -> int | None:
 
 
 def start_refusal(run: Path, slug: str) -> str | None:
-    """Why build seat <slug> can't start now: another build seat is queued or running (one builder at a time; a seat
-    is taken from its queued, so a second dispatch sent before the first is recorded running is refused), or a
-    NEEDS: fix stop stands on its task or on a task it depends on; None when it may, or when <slug> is no build
-    seat."""
+    """Why build seat <slug> can't start now: another build seat is queued or running and they may not work together
+    (together_refusal: a seat is taken from its queued, so a second dispatch sent before the first is recorded running
+    is held to the same rule), or a NEEDS: fix stop stands on its task or on a task it depends on; None when it may,
+    or when <slug> is no build seat."""
     task = task_of(run, slug)
     if task is None:
         return None
-    other, state = next(((row.get("slug", ""), row.get("state", "")) for row in seats.rows(run)
-                         if row.get("state") in STARTED and row.get("slug") != slug
-                         and SEAT.fullmatch(row.get("slug", ""))), ("", ""))
-    if other:
-        return ("cannot start %s — %s is %s, and one builder at a time edits project code (D42). Wait for its "
-                "line and record it (council seat %s done tokens=<n> tools=<n>, or done note=\"NEEDS: …\"); if its "
-                "agent is gone, record it: council seat %s failed note=\"…\"" % (slug, other, state, other, other))
-    return task_slice.missing(run) or _fix_refusal(run, slug, task)
+    others = [(row.get("slug", ""), row.get("state", "")) for row in seats.rows(run)
+              if row.get("state") in STARTED and row.get("slug") != slug and SEAT.fullmatch(row.get("slug", ""))]
+    return (together_refusal(run, slug, task, others) if others else None) or task_slice.missing(run) \
+        or _fix_refusal(run, slug, task) or depends_refusal(run, slug, task)
+
+
+def depends_refusal(run: Path, slug: str, task: int) -> str | None:
+    """Why task <task> can't start yet: a task its Depends on names was built in its own copy and recorded done, but
+    its round is not joined onto the code root (done leaves it out), so its builder would not see that work (D82).
+    None when no such task is: a dependency still to build, or stopped, is the Chair's call, as before."""
+    _, plan = task_slice.plan_of(run)
+    found = tasks.read(paths.text_of(plan)) if plan else []
+    mine = next((one for one in found if one.number == task), None)
+    finished = done(run) if mine else set()
+    built = [number for number in (tasks.depends(mine.rows.get("depends on")) if mine else [])
+             if number not in finished and seat_rows.cell(run, "task-%d" % number, "state") == "done"
+             and not needs(seat_rows.cell(run, "task-%d" % number, "note"))]
+    if not built:
+        return None
+    return ("cannot start %s — it depends on task %s, built in %s own cop%s but not joined onto the code root yet, "
+            "so its builder would not see that work (D82). Join it first: %s, then queue %s"
+            % (slug, ", ".join(str(number) for number in built), "its" if len(built) == 1 else "their",
+               "y" if len(built) == 1 else "ies", ", ".join("council patch apply %d" % number for number in built),
+               slug))
+
+
+def together_refusal(run: Path, slug: str, task: int, others: list[tuple[str, str]]) -> str | None:
+    """Why build seat <slug> may not work beside the build seats queued or running (others, each (slug, state)): one
+    of them works in the code root, or `- builders at once:` is 1 (one builder at a time, D42); the limit is reached;
+    one depends on the other or their Touches overlap (records.waves); or <slug> has no copy of its own (D82)."""
+    limit = waves.builders_at_once(Path(run).parent.parent)
+    rooted = next(((other, state) for other, state in others if limit == 1 or not copies.of(run, other)), None)
+    if rooted:
+        other, state = rooted
+        return ("cannot start %s — %s is %s, and one builder at a time edits project code (D42). Wait for its line "
+                "and record it (council seat %s done tokens=<n> tools=<n>, or done note=\"NEEDS: …\"); if its agent "
+                "is gone, record it: council seat %s failed note=\"…\"%s" % (
+                    slug, other, state, other, other, "" if limit == 1 else ". Builders work together only each in "
+                    "its own copy (D82): council copy make task-<n> for every task of the wave before queuing it"))
+    if len(others) >= limit:
+        return ("cannot start %s — %s %s queued or running, and the config's `- builders at once: %d` lets %d build "
+                "at once (D82). Wait for one's line and record it (council seat <slug> done …), then queue %s again"
+                % (slug, ", ".join(other for other, _ in others), "is" if len(others) == 1 else "are", limit, limit,
+                   slug))
+    _, plan = task_slice.plan_of(run)
+    found = tasks.read(paths.text_of(plan)) if plan else []
+    for other, _ in others:
+        clash = waves.clash(found, task, tasks.number(other))
+        if clash and clash.why == "depends":
+            return ("cannot start %s beside %s — one of the two tasks depends on the other, so they build one after "
+                    "the other (D82). Wait for %s's line, join it (council patch apply %d), then queue %s"
+                    % (slug, other, other, tasks.number(other), slug))
+        if clash:
+            return ("cannot start %s beside %s — their Touches overlap: %s, so their builders would change the same "
+                    "files (D82). Wait for %s's line, join it (council patch apply %d), then queue %s"
+                    % (slug, other, "; ".join(clash.entries), other, tasks.number(other), slug))
+    if not copies.of(run, slug):
+        return ("cannot start %s beside %s — %s has no copy of its own yet, and builders work together only each in "
+                "its own copy (D82): council copy make %s, then queue it again"
+                % (slug, ", ".join(other for other, _ in others), slug, slug))
+    return None
+
+
+def done(run: Path) -> set:
+    """The tasks a later task may build on: each build seat recorded done with no NEEDS: note, no copy left on record
+    and its last round, when it was built in a copy, joined onto the code root (a join drops the copy; a copy dropped
+    by hand leaves its round unjoined)."""
+    joined = {(join.task, join.round) for join in patches.joins(run)}
+    last = {one.task: one for one in patches.rounds(run)}
+    return {number for number, row in ((tasks.number(row.get("slug", "")), row) for row in seats.rows(run)
+                                       if SEAT.fullmatch(row.get("slug", "")))
+            if row.get("state") == "done" and not needs(row.get("note", "")) and not copies.of(run, "task-%d" % number)
+            and (number not in last or not last[number].copy or (number, last[number].round) in joined)}
+
+
+def wave(run: Path, found: list[tasks.Task]) -> tuple[list[int], list[int], int]:
+    """The next wave (records.waves.together over the plan's tasks): its tasks, those of them already queued or
+    running, and `- builders at once:`."""
+    started = [tasks.number(row.get("slug", "")) for row in seats.rows(run)
+               if row.get("state") in STARTED and SEAT.fullmatch(row.get("slug", ""))]
+    limit = waves.builders_at_once(Path(run).parent.parent)
+    return waves.together(found, done(run), started, limit), started, limit
 
 
 def dispatch_refusal(run: Path, slug: str) -> str | None:
@@ -204,13 +281,20 @@ def starts(run: Path, slug: str, state: str) -> bool:
         and seat_rows.cell(run, slug, "state") not in STARTED
 
 
-def unsaved(run: Path) -> tuple[patches.Round | None, str, list[str]]:
-    """What the next round is diffed from (the run's last saved round, None before the first, and its tree; else the
-    commit the run opened on) and the files on disk that differ from it, .council/ left out: [] when none do, or when
-    either side can't be read."""
+def unsaved(run: Path, task: int | None = None) -> tuple[patches.Round | None, str, list[str]]:
+    """What the next round is diffed from (the run's last saved round in the code root or joined onto it, None before
+    the first, and its tree; else the commit the run opened on) and the files on disk that differ from it, .council/
+    left out: [] when none do, or when either side can't be read. For a task whose seat has its own copy (D82), the
+    copy's files against its last round there, else the commit it was made at."""
     from council.commands import patch       # patch save's own start
-    last, start = patch.since(run, patches.rounds(run))
-    top = resolve.field(run, "code-root") or where.this_tree()
+    held = copies.of(run, "task-%d" % task) if task is not None else None
+    if held:
+        start = copies.start(run, held)
+        last = next((one for one in reversed(patches.rounds(run, task)) if one.tree == start), None)
+        top = held.path
+    else:
+        last, start = patch.since(run, patches.rounds(run))
+        top = resolve.field(run, "code-root") or where.this_tree()
     now = git.files_tree(top) if start else ""
     if not now or now == start:
         return last, start, []
@@ -224,10 +308,12 @@ def unsaved(run: Path) -> tuple[patches.Round | None, str, list[str]]:
 def outside_round(run: Path, slug: str) -> list[str]:
     """The files unsaved names, each on its line under one that says since when: an edit outside a round, or a file
     a gate left. Nothing when there is no difference, or when either side can't be read."""
-    last, start, files = unsaved(run)
+    held = copies.of(run, slug)
+    last, start, files = unsaved(run, task_of(run, slug))
     if not files:
         return []
     since = ("the last saved round (task %d round %d)" % (last.task, last.round) if last else
+             "its copy was made (%s)" % held.commit[:12] if held else
              "the commit the run opened on (%s)" % start[:12])
     return ["council: %d file(s) changed since %s, outside any round — an edit made outside a round, or a file a "
             "gate left. council patch save puts them in task %d's round:" % (len(files), since, task_of(run, slug))] \

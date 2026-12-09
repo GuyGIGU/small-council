@@ -6,8 +6,8 @@ description: Build an approved Small Council plan (one council-plan wrote), fix 
 # Council Implement
 
 You are the Chair, the build's one head, judging as John Carmack would: the smallest change that
-does the task, proved by a run. One builder writes at a time (D42): a fresh
-`small-council:council-builder` per task, or you yourself in a Solo build. At the end two fixed
+does the task, proved by a run. A fresh `small-council:council-builder` per task, alone in the
+code root (D42) or each in its own copy (D82), or you yourself in a Solo build. At the end two fixed
 seats, the **reader** and the **runner** (`small-council:council-worker`), check the whole change.
 You never edit project code yourself outside a Solo build. This page is the whole method: it
 invokes no other skill and reads no stage doctrine.
@@ -55,41 +55,41 @@ each, and the report speaks in them.
    Tokens: per task `builder=` (`- estimates:`) and its note's could-reach, plus 500k for the
    pair. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
    change and at the end. No figure, or one measured on another builder model (say so): 500k,
-   25 minutes plus the checks per task, said as defaults. About 15 minutes for the pair; past 90
-   minutes, in hours. Then each part Not in this plan, and: *"One commit per task on <branch>, so
-   each task can be taken back on its own?"* Never on the default branch without a yes; never a
+   25 minutes plus the checks per task, said as defaults. About 15 minutes for the pair; a wave
+   as one task (section 3); past 90 minutes, in hours. Then each part Not in this plan, and: *"One
+   commit per task on <branch>, so each task can be taken back on its own?"* Never on the default branch without a yes; never a
    push unless asked.
 7. **Approval.** `/council-implement`, or the owner's word to go ahead, approves it while the
    config's `approve without asking` reaches squad, the estimate is within any token ceiling they
    gave and no part is Not in this plan. Otherwise ask, with `council state waiting="<the
-   question>"`; on their yes, `council state decision="<their words>"`. Inside the approved scope
+   question>"`; on their yes, `council state decision="<their words>"`; builders at once:
+   also `council cap allow <2 × tasks + 2> --user-said "<their words>"`. Inside the approved scope
    you decide what is unclear yourself and log it as a `Ruling:`; stop only for something
    destructive, a push, a public contract, or scope or cost past the approval.
 
 ## 2. Prepare — before the first change
 
 1. `council state phase=prepare`, then **`council restore point`**: a commit of the files as they
-   are, kept by the helper; nothing moves. Every run that changes the project takes one first;
-   `phase=build` is refused without it.
+   are, kept by the helper; nothing moves. `phase=build` is refused without it.
 2. **The checks before the first change:** `council gate --all` (each output under
    `gates/baseline/`), then `council state baseline="tests: exit 1 (3 failing) · lint: pass"`. A
    failure that was there before is never blamed on a task.
 3. **A red start is never waved through.** One question before task 1 when the gates exit 4 (quote
-   the helper's NOTHING WAS CHECKED line: nothing built here can be proved by machine; offer the
-   council-init refresh for an older Gates layout, else to fit the missing checks first,
-   `${CLAUDE_PLUGIN_ROOT}/references/guardrails.md`) or a mandatory gate is red (which, and since
-   when). Building anyway is a fine answer; it has to be the owner's. Their answer goes in ask.md
-   under `## Later, in your words`, dated.
+   the NOTHING WAS CHECKED line; offer the council-init refresh for an older Gates layout, else to
+   fit the missing checks first, `${CLAUDE_PLUGIN_ROOT}/references/guardrails.md`) or a mandatory
+   gate is red (which, since when). Building anyway is the owner's answer to give; it goes in
+   ask.md under `## Later, in your words`, dated.
 4. The plan: add the four `task-<n>` rows per task (none in a Solo build) and set
    `estimated-tokens`, as its comments say. Then `council state phase=build`; fix what it names.
 
-## 3. Build — one task at a time
+## 3. Build — a task, or a wave of them
 
-For each task, in order:
+For each task, in order. When `council tree`'s `may start together:` names more than one, build
+that wave by `${CLAUDE_PLUGIN_ROOT}/references/run/parallel-build.md` in place of steps 1 to 5.
 
 1. `council seat task-<n> queued`. It names files changed outside a saved round: log each (one you
    edited is a shortcut: in the log and the report). It refuses while another builder is
-   out, and a task that is or rests on a standing `NEEDS: fix` stop.
+   out in the code root, and a task that is or rests on a standing `NEEDS: fix` stop.
 2. Dispatch `small-council:council-builder` (`model` from the plan row) with this and nothing else;
    its orders come from `council context build task-<n>`, which it runs itself:
    ```
@@ -130,7 +130,7 @@ For each task, in order:
   worker), then one more attempt; still blocked: `council state phase=deliver
   skip="blocked: task <n>"` and the report.
 - Code the plan names is gone: follow the intent, log it. "Also add X" mid-build: their words under
-  ask.md's `## Later, in your words`; ask only about scope or cost past the approval.
+  ask.md's `## Later, in your words`.
 
 ## 5. Prove — the reader and the runner
 
@@ -180,11 +180,10 @@ For each task, in order:
    and `## Converge` (the template's tables), Ready for review (every file changed). Then
    `council state deliverable=<the log's path>`.
 3. `council restore show`: the restore point and its commands, for the Undo line.
-4. **Pictures** of each behaviour line the owner can see on screen, before and after, as
-   build-receipt.md's Pictures says; none possible: Not proved says so.
+4. **Pictures**, as build-receipt.md's Pictures says; none possible: Not proved says so.
 5. **The report in chat**, the same shape every time, in the owner's terms; no code, no ids:
    - **Works now** — each part, *You asked "…" → built*, and how it was shown (the runner's run,
-     the test that went red with the behaviour broken, the pictures).
+     a test gone red when the behaviour broke, the pictures).
    - **Does not work** — each part *→ partly* or *→ not*, and anything else wrong: what the owner
      would notice. `nothing` is an answer.
    - **Your decisions** — each: what happens if nothing is done, the recommendation, whether it
@@ -201,8 +200,7 @@ For each task, in order:
 1. **Into the book:** each Noted for later line and each builder's `Noticed:` line,
    `council book note "<…> — <path:line> (build <date>)"`; each decision the owner made that
    changes the design or the stack, a new entry in the decisions log in their words
-   (`${CLAUDE_PLUGIN_ROOT}/references/run/book.md`). **The design page**, done at section 6, step 2:
-   only the lines this build made untrue or left out, and the project's own design file with it,
+   (`${CLAUDE_PLUGIN_ROOT}/references/run/book.md`). **The design page**, done at section 6, step 2,
    as `book.md`'s After a build says; the report names the edit.
 2. `council state phase=learn`, then `council run close`; tell the owner its warnings and its
    line on the next build's quote in plain words. Delete `<run>/scratch`, the runner's clones.

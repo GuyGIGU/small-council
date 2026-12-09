@@ -21,6 +21,35 @@ All notable changes to this project are documented here. The format is based on
   council, or whenever you ask for one.
 
 ### Added
+- A build can work on up to three tasks at the same time (D82). Tasks that touch different files
+  and don't depend on each other go out together, each builder working in its own copy of the
+  project, so none can step on another's files. When they finish, each task's changes are joined
+  back into your project one by one; if two ever clash, nothing is changed and that task is simply
+  built again on its own. The checks run once for the whole group, and there is still one commit per
+  task. `council tree` says which tasks may start together, and the build's time estimate counts the
+  groups, not the tasks. A plan now names each file a task changes, so more tasks can go together.
+  To build one task at a time as before, add `- builders at once: 1` to your council config (2 or 3
+  sets the most at once; 3 is the default). A fresh copy has none of your installed packages or
+  build output, so its first check may take as long as a full install or build — unless you add
+  `- copy setup: <command>` (such as `npm ci`), which runs once in each copy as it is made. The
+  files git ignores that the checks need (an `.env`) are brought into each copy: those your
+  `.worktreeinclude` lists, one per line, else `.env` and `.env.*`. The copies live in your system's
+  temporary folder, outside the project, so your own tools never trip over them.
+- Tasks built together stay safe for each other (D82). The builders work at the same time, but
+  their checks run one after another, so two test runs never fight over a port or a database
+  (`- copy gates: together` lets them run at once when your checks share nothing). A task waits
+  until the tasks it builds on are joined into your project. Each builder is told what the others
+  are changing, and stops to ask if it would have to change something they use. A task that
+  changed a file another task of its group owns, or a lockfile or a migration two tasks might
+  both change, is not joined: it is built again on its own, and the slip is recorded. A builder
+  that stops to ask a question has its unfinished edits kept aside and starts again on your
+  project as it then is. If the checks fail after a group is joined, the build reruns the failing
+  check once (a fluke?), then takes the group's tasks back one at a time to find which one broke
+  it, and only that task is rebuilt. Closing a run never throws away a builder's unfinished work: a
+  finished close says what is left to join or save, and an abandoned one keeps it as files in the
+  run. An edit you make in your project while builders work is no longer counted as theirs.
+- A build that runs tasks together records, with your go, enough agent runs for its builders, its fix
+  round and its two checkers, so the agent cap does not stop a group halfway.
 - A build checks what you asked for, not only its plan (D80). Before it starts, your request is split
   into numbered parts, each in your exact words, kept in the build log's new "Your request" table;
   they are split once and never again. Each part is then checked against the plan before anything is

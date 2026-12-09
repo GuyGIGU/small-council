@@ -9,8 +9,10 @@ NEEDS: reply whose NEEDS: fix form carries all four parts (build_seat's one patt
 outside a saved round (council patch hold takes them off). Any other reply must be the one line naming
 <run>/report-<n>.md: the report of the build seat running for this session, when one is, in its run; the report is
 there, records.report_head reads its head, task n's last saved round was saved from that head (council patch save
-ran on this report), and the files are still that round's tree. Input it can't read, and any fault of its own, let
-the builder stop: this must never trap an agent on a guess (D20)."""
+ran on this report), and the files are still that round's tree — the files of the seat's own copy when the round was
+saved there (D82). With builders at once, the seat is the replying builder's own: the one whose agent= is the input's
+agent_id, else the one its dispatch names (Seat: task-<n>, in its transcript's first lines). Input it can't read, and
+any fault of its own, let the builder stop: this must never trap an agent on a guess (D20)."""
 from __future__ import annotations
 
 import json
@@ -22,7 +24,7 @@ from pathlib import Path
 from council import git
 from council.commands import build_seat, resolve
 from council.records import home as where
-from council.records import patches, report_head, seat_files, seats
+from council.records import copies, patches, report_head, seat_files, seats
 
 ONE_LINE = "Wrote <absolute run folder>/report-<n>.md — task <n>, round <r> saved"
 FINISH = ("finish by writing your report, <run>/report-<n>.md, its head first, and saving its round with council "
@@ -35,6 +37,7 @@ FIX_PARTS = (("file:line", re.compile(r"[^\s:]+:[0-9]+")), ("does:", re.compile(
 WROTE = re.compile(r"(?:^|[^a-z])wrote[*_:]*\s+(.*)", re.IGNORECASE)
 REPORT = re.compile(r"(?<![A-Za-z0-9_.-])report-([0-9]+)\.md(?![A-Za-z0-9_/\\-]|\.[A-Za-z0-9]|\]\()")
 MARKS = "[]`\"'*_(< \t"
+DISPATCHED = re.compile(r"Seat:\s*(task-[0-9]+)")
 
 
 def reason(raw: bytes) -> str:
@@ -53,15 +56,30 @@ def reason(raw: bytes) -> str:
         return ""
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else ""
     session = data.get("session_id") if isinstance(data.get("session_id"), str) else ""
+    mine = _own(data)
     if build_seat.needs(lines[0]):
-        return _needs(lines) or _unsaved(_building(cwd, session))
-    return _wrote(lines, cwd, _building(cwd, session))
+        return _needs(lines) or _unsaved(_building(cwd, session, mine))
+    return _wrote(lines, cwd, _building(cwd, session, mine))
 
 
-def _building(cwd: str, session: str) -> tuple[Path, int] | None:
-    """The one build seat running for this session — its run and task — among the in-progress builds this session
-    may drive (cap.open_here) from the folder the input names; None when there is none, or more than one, or the input
-    names no folder (the seat records judge, not a guess)."""
+def _own(data: dict) -> tuple[str, str]:
+    """Who is replying: the input's agent_id, and the seat its dispatch names (Seat: task-<n>, read from the first
+    lines of its transcript); '' for what the input doesn't give."""
+    agent = data.get("agent_id") if isinstance(data.get("agent_id"), str) else ""
+    path = data.get("agent_transcript_path") if isinstance(data.get("agent_transcript_path"), str) else ""
+    seat = ""
+    if path and os.path.isfile(where.native(path)):
+        with open(where.native(path), "rb") as handle:
+            found = DISPATCHED.search(handle.read(65536).decode("utf-8", "replace"))
+        seat = found.group(1) if found else ""
+    return agent, seat
+
+
+def _building(cwd: str, session: str, mine: tuple[str, str] = ("", "")) -> tuple[Path, int] | None:
+    """The build seat running for this session — its run and task — among the in-progress builds this session may
+    drive (cap.open_here) from the folder the input names: the one there is, or, with builders at once (D82), the
+    replying builder's own (mine: its agent id, then the seat its dispatch names); None when none is, the input names
+    no folder, or which one can't be told (the seat records judge, not a guess)."""
     from council.commands import cap
     base = where.native(cwd) if cwd else ""
     if not base or not os.path.isdir(base):
@@ -70,10 +88,15 @@ def _building(cwd: str, session: str) -> tuple[Path, int] | None:
     for run in cap.open_here(where.council_home(base), where.this_tree(base), session):
         if resolve.field(Path(run), "mode") != "council-implement":
             continue
-        found += [(Path(run), int(match.group(1))) for match in
-                  (build_seat.SEAT.fullmatch(row.get("slug", "")) for row in seats.rows(Path(run))
+        found += [(Path(run), int(match.group(1)), row.get("agent", "")) for match, row in
+                  ((build_seat.SEAT.fullmatch(row.get("slug", "")), row) for row in seats.rows(Path(run))
                    if row.get("state") == "running") if match]
-    return found[0] if len(found) == 1 else None
+    agent, seat = mine
+    for pick in ([one for one in found if agent and one[2] == agent],
+                 [one for one in found if seat and "task-%d" % one[1] == seat], found):
+        if len(pick) == 1:
+            return pick[0][0], pick[0][1]
+    return None
 
 
 def _unsaved(seat: tuple[Path, int] | None) -> str:
@@ -82,7 +105,7 @@ def _unsaved(seat: tuple[Path, int] | None) -> str:
     if seat is None:
         return ""
     run, task = seat
-    _, _, files = build_seat.unsaved(run)
+    _, _, files = build_seat.unsaved(run, task)
     if not files:
         return ""
     return ("you stop with edits in no saved round (%d file(s): %s) — take them off the files with council patch hold "
@@ -162,6 +185,8 @@ def _wrote(lines: list[str], cwd: str, seat: tuple[Path, int] | None) -> str:
                 "changed after that save. Run council patch save %d, then reply again with your one line"
                 % (shown, task, saved[-1].round, task))
     top = resolve.field(path.parent, "code-root")      # the run's own: no guess at which tree the round was of
+    held = copies.of(path.parent, saved[-1].copy) if saved[-1].copy else None
+    top = held.path if held else "" if saved[-1].copy else top     # a round in a copy: that copy's files, while it is
     now = git.files_tree(where.native(top)) if top else ""
     if now and now != saved[-1].tree:
         return ("%s — the files changed after task %d round %d was saved, so the round is not the change. Run council "

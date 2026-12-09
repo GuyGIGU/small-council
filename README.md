@@ -58,7 +58,8 @@ check that `python --version` works in Git Bash (the Microsoft Store stub doesn'
    permission rules. Say yes to the rules, or every bookkeeping step asks. The checks themselves
    still ask each time, on purpose: a check runs any command it names. Plan and build need it.
 4. **First build:** `/council-plan add CSV export to the report page`, answer its scoping questions,
-   approve the plan, then `/council-implement`. Each task goes to a fresh builder agent, the checks
+   approve the plan, then `/council-implement`. Each task goes to a fresh builder agent (up to three
+   at once, each in its own copy of the project, when their tasks share no file), the checks
    run after each one, one verifier checks the whole build at the end, and you get a receipt that
    ends with what was checked by machine, the shortcuts taken, and what was not proved. When a
    builder stops with `NEEDS: fix …`, the code under its task is wrong: say yes and a fix task goes
@@ -122,7 +123,8 @@ stage, who is working and the spend. `/council-view` opens the pane again if you
 ## How the proof works
 
 1. **Parallel readers, one writer.** Agents read side by side in isolated contexts (a review's two
-   agents; a plan's designer). One builder changes code.
+   agents; a plan's designer). Builders change code one at a time, or together each in its own copy
+   of the project, joined back one by one.
 2. **Gather once, share with everyone.** The Chair builds a change index, runs your checks and selects
    the memory in scope. Every agent gets the same brief.
 3. **Aggregate, then judge, then challenge.** The Chair merges by root cause and cuts what doesn't

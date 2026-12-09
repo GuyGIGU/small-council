@@ -276,6 +276,38 @@ check("build (D80, extended 2026-12-08): the parts are checked against the plan 
       and "each part of the request no task covers (council-implement, section 1, step 5)" in flat(skill["council"])
       and "left out, your decision" in receipt_flat
       and "the file under `.council/asks/` that the run's `ask=` names" in flat(build_block))
+parallel = flat(read("references", "run", "parallel-build.md"))
+check("builders together (D82): the build page sends a wave to parallel-build.md and records the cap at approval; that "
+      "page makes a copy per task, dispatches the wave in ONE message, joins in task order, checks once per wave and "
+      "commits per task; the builder gates in its copy with --seat; the plan names each file; the config says the line",
+      "`council tree`'s `may start together:`" in impl_flat and "references/run/parallel-build.md" in impl_flat
+      and "`council cap allow <2 × tasks + 2> --user-said" in impl_flat
+      and "`council copy make task-<n>`, one per task, before any is queued" in parallel
+      and "Dispatch every builder of the wave in ONE message" in parallel
+      and "Join each round onto the code root, in task order:** `council patch apply <n>`" in parallel
+      and "`council gate --all` once, in the code root" in parallel and "one commit per task, in task order" in parallel
+      and "`- builders at once: 1`" in parallel
+      and "every gate takes `--seat task-<n>`" in flat(builder_page)
+      and "the copy your orders name, or the code root when they name none" in flat(builder_page)
+      and "the code root your orders name" in flat(builder)
+      and "Tasks that share no file in Touches and neither depends on the other are built at the same time (D82)"
+      in flat(skill["council-plan"])
+      and "- builders at once: 3" in read("references", "templates", "council.config.md")
+      and "`;copy=task-<n>`" in read("references", "run", "event-stream.md"))
+config_template = read("references", "templates", "council.config.md")
+check("builders together, extended (D82): a stopped builder never resumes in its copy (held, dropped, a fresh copy "
+      "or the code root, --held there); a red after the wave is rerun once, then the joined rounds taken back "
+      "last-first with patch revert, the culprit rebuilt, the others put back, at most two extra runs; copies bring "
+      "their ignored files and run the setup; their gates run one at a time unless `- copy gates: together`; joins "
+      "judge the files a round wrote; the config template and the event list say the new lines",
+      "never resumes in the copy it stopped in" in parallel and "`council patch apply <n> --held`" in parallel
+      and "Run that gate once more" in parallel and "take the wave's joined rounds back last-first with "
+      "`council patch revert <n>`" in parallel and "The culprit's task goes to a fresh builder, in the code root"
+      in parallel and "at most two extra gate runs" in parallel and "`.worktreeinclude`" in parallel
+      and "`- copy setup: <command>`" in parallel and "`- copy gates: together`" in parallel
+      and "judges the files the round wrote, not only its Touches" in parallel
+      and "\"copy setup\": <command>" in config_template and "\"copy gates\": one at a time | together"
+      in config_template and "| `copy.leaked` |" in read("references", "run", "event-stream.md"))
 resume_doc = read("references", "run", "resume.md")
 check("resume.md: resuming a run records this session as its driver (council run resume), and a run from before 2.0 "
       "is closed paused and started again, its record still readable (D77)",

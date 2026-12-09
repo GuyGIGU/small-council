@@ -8,11 +8,10 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-from council.commands import cli, resolve
-from council.records import home as where
+from council.commands import cli
 from council.records import map_file, paths, tasks
 
-TASKS = "tasks.md"         # <run>/tasks.md: a review's selected findings, written as tasks by the Chair
+TASKS = tasks.TASKS       # <run>/tasks.md: a review's selected findings, written as tasks by the Chair
 
 
 class Slice(NamedTuple):
@@ -27,18 +26,8 @@ class Slice(NamedTuple):
 
 
 def plan_of(run: Path) -> tuple[str, Path | None]:
-    """Where a build's tasks come from — the one answer every reader on the build path takes: the run's own
-    tasks.md when it is there (the Chair writes a review's selected findings there as tasks; input= stays the
-    review's path), else the file the run records as input= (a plan's Task Sequence, a post-game's Next tasks).
-    Its name as shown (input= as written) and where it is: an absolute path as written, else the project's;
-    ('', None) when the run records neither."""
-    own = Path(run) / TASKS
-    if own.is_file():
-        return own.as_posix(), own
-    named = resolve.field(run, "input")
-    if not named:
-        return "", None
-    return named, Path(where.native(named)) if where.absolute(named) else Path(run).parent.parent.parent / named
+    """Where a build's tasks come from: records.tasks.source, the one answer every reader on the build path takes."""
+    return tasks.source(run)
 
 
 def no_tasks(run: Path, named: str, then: str) -> str:
