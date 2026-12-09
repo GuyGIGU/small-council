@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-09
+
+**In short:** a build now checks the result against your own words, part by part. Up to three
+builders work at once, each on its own copy of the project. A Light route handles small jobs.
+Every run quotes its price from what past runs really cost, the main session's share included. Every
+run ends with one clear next step, and the false alarms are quieter. After updating, refresh
+the council in each project (`/council-init`, "refresh the council"): it adds the permission rules
+the parallel builders need and the decisions note to your CLAUDE.md.
+
 ### Before you update
 - **A build already open keeps its old brief.** Its reader and runner would not get your request's
   parts. Finish it as it started, or close it paused (`council run close --status paused`) and start
