@@ -383,7 +383,8 @@ check("review: with no council, it reads quick-setup.md and runs the quick setup
       "setup once, at the end (D43, D48)",
       "${CLAUDE_PLUGIN_ROOT}/references/run/quick-setup.md" in review_convene
       and "`council init scaffold --quick`" in review_convene
-      and "one last line, once: `/council-init` does the full setup" in flat(skill["council-review"].split("## 6. Learn", 1)[-1])
+      and "one line, once, just before the Next line: `/council-init` does the full setup"
+      in flat(skill["council-review"].split("## 6. Learn", 1)[-1])
       and "makes its folder" in flat(read("references", "run", "quick-setup.md")))
 check("init: the mechanical part of setup is council init detect and council init scaffold, and setup writes no card",
       "`council init detect`" in skill["council-init"] and "`council init scaffold`" in skill["council-init"]

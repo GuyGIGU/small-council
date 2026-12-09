@@ -29,15 +29,17 @@ All notable changes to this project are documented here. The format is based on
   request text, when you asked for a pull request); while something is still not working, it is
   the fix instead, and nothing is committed or pushed yet. Otherwise it is the next task of your
   plan, the build of a plan, or "nothing — it is done".
-- A question the council asked you is no longer lost when you close the app (D85). The run keeps
-  the questions from the main session's last message, word for word; when you come back and the
-  run is carried on, they are asked again before anything else. `council run status` shows them
-  under the run, and pausing or resuming a run keeps them until you answer.
-- Your rulings stick, in a council run or not (D85). The note setup writes into your project's
-  CLAUDE.md now tells every session: when you rule on the design, the tools or how something must
-  work, add it at once to the project's decisions log, in your words, with the date. `council
-  doctor` says when your note is an older one without that line; a `/council-init` refresh
-  rewrites it.
+- A question the council asks you while a run is open is no longer lost when you close the app
+  (D85). The run keeps the questions from the main session's last message, word for word; when
+  you come back and the run is carried on, they are asked again before anything else. `council
+  run status` shows them under the run, and pausing or resuming a run keeps them until you
+  answer; once you answer, the next question takes their place. A question asked after a run has
+  closed (the last line of a plan, a review, a health pass or a post-game) is not kept.
+- Your rulings stick, in a council run or not, on a project shared with your team (D85). The note
+  setup writes into your project's CLAUDE.md now tells every session: when you rule on the design,
+  the tools or how something must work, add it at once to the project's decisions log, in your
+  words, with the date. `council doctor` says when your note is an older one without that line; a
+  `/council-init` refresh rewrites it. With sharing set to just me, setup writes no such note.
 - Small jobs cost about what plain Claude costs (D83). When `/council` sees a small job (two tasks
   at most, a handful of files, built the way the project already does it, nothing hard to undo),
   it picks a new depth, **Light**: the main session does the work itself, with no builder, reader
@@ -139,11 +141,20 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 - Fewer false alarms. The reminder at the end of a turn ("a seat is waiting…") no longer fires while
   the main session waits on a task it started in the background, and it is said once per wait, not
-  at every turn: it comes back only when a seat or the run's state changes. If the conversation
-  can't be read, it reminds as before.
+  at every turn: it comes back when a seat or the run's state changes, when you send a message, or
+  when the run moves past the wait. A background task that ends while the main session is busy
+  counts as ended, so a question asked after it still gets its reminder. If the conversation can't
+  be read, it reminds as before. A newer status card passed on to you counts as the first one
+  shown.
 - The run's size and cost are on record from your go: when you say yes and no size was written, the
   helper takes it from the run plan (e.g. "squad — 3 seats, est. ~260k tokens") and says so. The
   audit no longer fails a run for "no size before the first agent" when you were told the price.
+  Only the go counts: an answer to an earlier question, before you were told the cost, records no
+  size. Light and Small builds no longer count toward the main session's measured share of an
+  ordinary build's cost.
+- The builders' copies folder is named by its full path (never a Windows short name like
+  `GUYCO~1`), so the permission rule setup offers matches it, and `council doctor` takes a folder
+  you listed under either name as listed.
 - At a run's first agent, the helper prints the status card itself and asks the main session to
   pass it on to you as it stands; the audit counts that as the card shown.
 - An answer you give by clicking a choice on a question card counts as your word to go past the

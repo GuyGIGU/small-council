@@ -48,8 +48,8 @@ no run of its own.
 4. **Approval, once** (D9 as it stands). `/council`, or the owner's word to go ahead, approves the
    whole loop while the config's `approve without asking` reaches squad and the estimate is within
    any token ceiling they gave. Otherwise ask, with `council state waiting="<the question>"`; on
-   their yes, `council state decision="<their words>"`. The build's one question (section 3)
-   comes whatever the estimate; past what was approved, it says so.
+   their yes, `council state phase=prepare decision="<their words>"`. The build's one question
+   (section 3) comes whatever the estimate; past what was approved, it says so.
 
 ## 2. Look underneath — the designer
 

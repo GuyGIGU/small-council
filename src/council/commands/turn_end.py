@@ -2,9 +2,10 @@
 
 A run this session drives waits on the user when its turn ends with no seat working, no wait recorded and no
 background task of the Chair's still out (turn_tail, from the session's transcript); the wait keeps the question(s)
-the Chair's last text asked, word for word, so they outlive the session. The Chair is sent back once per
-waiting stretch (nudges.stretch: a seat or state change starts a new one), and once for a first status card it has
-not passed on. Whatever the transcript can't tell, it does as it did before it was read."""
+the Chair's final text asked, word for word, so they outlive the session, until the owner types a message after it.
+The Chair is sent back once per waiting stretch (nudges.stretch: a seat or state change, a message the owner typed or
+a wait the run moved past starts a new one), and once for a first status card it has not passed on. Whatever the
+transcript can't tell, it does as it did before it was read."""
 from __future__ import annotations
 
 import contextlib
@@ -74,34 +75,63 @@ def _card_owed(run: Path, tail: Lazy) -> bool:
 
 
 def _waits(run: Path, tail: Lazy) -> bool:
-    """Record that the run waits on the user, once per stretch, as the question(s) the Chair's text asked, word for
-    word (the generic words when it asked none); True when the Chair is to be sent back for it. A question on record
-    is never written over; the generic words are, silently, once a question is asked."""
+    """Record that the run waits on the user, once per stretch, as the question(s) the Chair's final text asked, word
+    for word (the generic words when it asked none); True when the Chair is to be sent back for it. A question on
+    record is kept until the owner types a message after it: then this turn's question takes its place, or with none
+    the wait ends (the owner answered it); the generic words give way, silently, once a question is asked."""
     recorded = resolve.field(run, "waiting")
     if any(row.get("state") == "running" for row in seats.rows(run)):
         return False                               # a seat works
-    if recorded:                                   # the wait was recorded when it was asked for
+    if recorded and not _answered(run, tail, recorded):
         if recorded == UNSAVED and _asked(tail):
             with contextlib.suppress(state_write.StateError):
-                state_write.change(run, ["waiting=" + _asked(tail)])
-        return False
+                _record(run, tail, _asked(tail))
+        return False                               # the wait was recorded when it was asked for
     if tail.get() is not None:
         from council.commands import turn_tail
         if turn_tail.background_out(tail.get()):
             return False                           # the Chair waits on its own background task, not on the user
-    mark = nudges.stretch(run)
+    mark = nudges.stretch(run) + "|" + _said(tail)
     if nudges.reminded(run, mark):
         return False                               # sent back once in this stretch already
+    words = _asked(tail) or ("" if recorded else UNSAVED)
     try:
-        state_write.change(run, ["waiting=" + _asked(tail)] if _asked(tail) else [WAITS])
+        _record(run, tail, words)
     except state_write.StateError:
         return False
     nudges.mark_wait(run, mark)
-    return True
+    return bool(words)                             # an answered wait with nothing new asked just ends
+
+
+def _record(run: Path, tail: Lazy, words: str) -> None:
+    """The run's wait set to words ('' ends it), marked seen under the owner's last message as the state holds it."""
+    state_write.change(run, ["waiting=" + words])
+    nudges.mark_seen(run, tail.session, _said(tail), resolve.field(run, "waiting"))
+
+
+def _answered(run: Path, tail: Lazy, recorded: str) -> bool:
+    """The owner typed a message in this session after the wait on record was first seen under another one. A wait
+    not seen before (or seen in another session: a resume is no answer) is marked seen now, under the owner's last
+    message; with no transcript, nothing is answered."""
+    if tail.get() is None:
+        return False
+    said, seen = _said(tail), nudges.seen(run)
+    if seen[:1] == [tail.session] and seen[2:] == [" ".join(recorded.split())]:
+        return seen[1] != " ".join(said.split())
+    nudges.mark_seen(run, tail.session, said, recorded)
+    return False
+
+
+def _said(tail: Lazy) -> str:
+    """The owner's last message in the transcript (turn_tail.owner_said); '' with no transcript."""
+    if tail.get() is None:
+        return ""
+    from council.commands import turn_tail
+    return turn_tail.owner_said(tail.get())
 
 
 def _asked(tail: Lazy) -> str:
-    """The question(s) the Chair asked since the owner's last message, redacted, on one line; '' for none or no
+    """The question(s) the Chair's final text asked (turn_tail.asked), redacted, on one line; '' for none or no
     transcript."""
     if tail.get() is None:
         return ""

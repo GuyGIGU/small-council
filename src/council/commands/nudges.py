@@ -5,7 +5,7 @@ import contextlib
 from pathlib import Path
 
 from council.commands import cli, resolve
-from council.records import config
+from council.records import config, run_files
 from council.records import home as where
 
 CARD_DUE = "card-due"   # "due" from the first dispatch, "reminded" once the turn-end hook asked; gone once shown.
@@ -85,12 +85,14 @@ def card_status(run: Path) -> str:
         return ""
 
 
-WAIT_MARK = "wait-reminded"   # the stretch the turn-end hook last sent the Chair back for a wait on the user
+WAIT_MARK = run_files.WAIT_MARK   # the stretch the turn-end hook last sent the Chair back for; a wait over goes too
+WAIT_SEEN = "wait-seen"   # the session, the owner's last message and the wait the turn-end hook last saw on record
 
 
 def stretch(run: Path) -> str:
-    """What makes a waiting stretch: the run's phase and status, each seat's state and how many decisions are on
-    record. A seat or a state change starts a new stretch, so the reminder may come again; nothing else does."""
+    """What the run gives a waiting stretch: its phase and status, each seat's state and how many decisions are on
+    record. A seat or a state change starts a new stretch, so the reminder may come again; so do a message the owner
+    typed (turn_end adds it to the mark) and a wait the run moved past (state_write.clear_waiting drops the mark)."""
     from council.records import seats, state
     content = state.text(run)
     head = state.header(content)
@@ -110,6 +112,22 @@ def mark_wait(run: Path, mark: str) -> None:
     """The stretch the hook sent the Chair back for; a mark it can't write leaves the reminder as it was."""
     with contextlib.suppress(OSError):
         (Path(run) / WAIT_MARK).write_bytes(mark.encode("utf-8") + b"\n")
+
+
+def seen(run: Path) -> list[str]:
+    """The wait-seen mark's three lines (session, the owner's last message, the wait); [] with none."""
+    try:
+        lines = (Path(run) / WAIT_SEEN).read_bytes().decode("utf-8", "replace").split("\n")
+    except OSError:
+        return []
+    return lines[:3] if len(lines) >= 3 else []
+
+
+def mark_seen(run: Path, session: str, said: str, wait: str) -> None:
+    """The wait on record and the owner's message it was seen under; a mark it can't write is no mark."""
+    with contextlib.suppress(OSError):
+        words = "\n".join((session, " ".join(said.split()), " ".join(wait.split()))) + "\n"
+        (Path(run) / WAIT_SEEN).write_bytes(words.encode("utf-8"))
 
 
 def clear_card(run: Path) -> None:

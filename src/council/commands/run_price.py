@@ -1,12 +1,13 @@
 """What each kind of run costs in this project (D84, extending D81). A complete close of a review, a plan, a research
-run, a health pass, a post-game or a build that is not fix mode adds one row of its kind to the council home's
-build-pace.tsv (pace_file, the one writer): the agents' tokens (every seat's whole figure; a run with any figure
-missing adds nothing), its minutes (from its open to its close, pauses left out) and the Chair's own tokens
-(close_report.chair, a whole figure only), on the session's model (chair_usage.session_model). `council run open`
-quotes the next run of that kind on that model from those rows, the last 20: the agents' middle figure and what it
-could reach (the 80th percentile), and the Chair's share on its own line and in the total, the middle of its measured
-share of the agents' tokens, else 30% of them. With no rows on that model, the kind's default. A build's builders are
-quoted per task from builder= (D81); only its Chair's share comes from here."""
+run, a health pass, a post-game or an ordinary build (not fix mode, Light or Small: _ordinary_build) adds one row of
+its kind to the council home's build-pace.tsv (pace_file, the one writer): the agents' tokens (every seat's whole
+figure; a run with any figure missing adds nothing), its minutes (from its open to its close, pauses left out) and
+the Chair's own tokens (close_report.chair, a whole figure only), on the session's model
+(chair_usage.session_model). `council run open` quotes the next run of that kind on that model from those rows, the
+last 20: the agents' middle figure and what it could reach (the 80th percentile), and the Chair's share on its own
+line and in the total, the middle of its measured share of the agents' tokens, else 30% of them. With no rows on that
+model, the kind's default. A build's builders are quoted per task from builder= (D81); only its Chair's share comes
+from here."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -135,12 +136,25 @@ def minutes(run: Path) -> float | None:
     return sum(((end or now) - start).total_seconds() / 60 for start, end in opened) if opened else None
 
 
+def _ordinary_build(run: Path) -> bool:
+    """A build whose Chair's share prices the next one: not fix mode, and its plan has a size above solo, a builder
+    (a task-<n> seat selected) and neither the reader nor the runner skipped. A Light build, Light taken to full (no
+    builder) or a Small one (no reader) has the Chair doing an agent's work, which would swell the measured share."""
+    from council.records import plan as run_plan
+    rows = run_plan.keyed(run_plan.text(run))
+    picked = {ident for (kind, ident, field), value in rows.items()
+              if kind == "seat" and field == "disposition" and value == "selected"}
+    skipped = any(rows.get(("seat", seat, "disposition")) == "skipped" for seat in ("reader", "runner"))
+    sized = rows.get(("run", "run", "size"), "") not in ("", "solo")
+    return not build_pace.fix_mode(run) and sized and not skipped and any(ident.startswith("task-") for ident in picked)
+
+
 def measure(run: Path, home: str, chair: int | None) -> str:
     """A complete close's row: the run's agents' tokens, minutes and the Chair's tokens, added to the history; the
-    line the close says of the next quote of its kind, '' when nothing was added (not a priced mode, fix mode, a
-    figure missing, no agent ran, or no config)."""
+    line the close says of the next quote of its kind, '' when nothing was added (not a priced mode, a build that is
+    not an ordinary one, a figure missing, no agent ran, or no config)."""
     kind = kind_of(resolve.field(run, "mode"))
-    if not kind or not config.path(home).is_file() or (kind == BUILD and build_pace.fix_mode(run)):
+    if not kind or not config.path(home).is_file() or (kind == BUILD and not _ordinary_build(run)):
         return ""
     tokens = usage.usage_totals(usage.seat_list(run))["tokens"]
     if tokens["basis"] != "complete" or not tokens["known"]:

@@ -2094,7 +2094,9 @@ def turn_end_reads_the_transcript(tmp):
     # cleared the wait each time and was sent back at the next stop. Now the hook reads the session's own transcript
     # (found by its session id under CLAUDE_CONFIG_DIR, as council run audit finds it): a background task the Chair
     # started since the owner's last message, with no task-notification ending it, means the run waits on that task,
-    # not on the owner. And it reminds once per waiting stretch: a seat or a state change starts a new one.
+    # not on the owner; a task's end Claude Code queued as an attachment (it came mid-turn) ends it too. And it
+    # reminds once per waiting stretch: a seat or a state change, a message the owner typed or a wait the run moved
+    # past starts a new one. A newer status card relayed after the first dispatch is the card shown.
     with open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8") as f:
         cmd = next(h["command"] for g in json.load(f)["hooks"]["Stop"] for h in g["hooks"]
                    if "hooks/turn-end.sh" in h["command"])
@@ -2155,15 +2157,42 @@ def turn_end_reads_the_transcript(tmp):
         check("turn end: a state change starts a new stretch, so the next stop for the owner is reminded again",
               code == 2 and "now waits on the user" in err and waiting() != "", said(code, out, err))
         council(repo, "state", "waiting=", session=sid)
+        add("user", "Build the first one, then ask me.")
+        add("assistant", [{"type": "text", "text": "The first is built. Shall I build the second as well?"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a message the owner typed starts a new stretch — the next question, in the same stage, is "
+              "recorded and reminded", code == 2 and "now waits on the user" in err
+              and waiting() == "The first is built. Shall I build the second as well?", said(code, out, err))
+        council(repo, "cap", "allow", "2", "--user-said", "yes, two more", session=sid)
+        add("assistant", [{"type": "text", "text": "Two more agents may start. Which model for the reader?"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a wait the run moved past (cleared by council cap, gate or seat) starts a new stretch — the "
+              "next question is reminded with no new message from the owner",
+              code == 2 and "now waits on the user" in err and "Which model for the reader?" in waiting(),
+              said(code, out, err))
+        council(repo, "state", "waiting=", session=sid)
         add("user", "Go on with the reader.")
-        call("Agent", {"subagent_type": "Explore", "description": "look", "prompt": "find it"},
-             [{"type": "text", "text": "Async agent launched successfully.\nagentId: a1b2c3"}])
-        call("Monitor", {"command": "tail -f build.log", "description": "watch the build"}, "Monitor started")
+        agent = call("Agent", {"subagent_type": "Explore", "description": "look", "prompt": "find it"},
+                     [{"type": "text", "text": "Async agent launched successfully.\nagentId: a1b2c3"}])
+        watch = call("Monitor", {"command": "tail -f build.log", "description": "watch the build"}, "Monitor started")
         council(repo, "state", "phase=work", session=sid)
         code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
         check("turn end: a background agent (its result says it went on alone) and a Monitor still out are waits on "
               "the Chair's own tasks — nothing said, even in a new stretch", code == 0 and not err and waiting() == "",
               said(code, out, err))
+        for ident in (agent, watch):     # ended while the Chair was mid-turn: Claude Code queues the notice as an attachment
+            lines.append({"type": "attachment", "isSidechain": False, "sessionId": sid,
+                          "attachment": {"type": "queued_command", "commandMode": "task-notification",
+                                         "prompt": "<task-notification>\n<task-id>t-%s</task-id>\n<tool-use-id>%s"
+                                                   "</tool-use-id>\n<status>completed</status>\n<summary>done</summary>"
+                                                   "\n</task-notification>" % (ident, ident)}})
+        add("assistant", [{"type": "text", "text": "The reader is back with two findings. Fix both now?"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a background task whose end came only as a queued attachment (the Chair was mid-turn) is "
+              "over — the question after it is a wait on the owner, recorded and reminded",
+              code == 2 and "now waits on the user" in err and waiting() == "The reader is back with two findings. "
+              "Fix both now?", said(code, out, err))
+        council(repo, "state", "waiting=", session=sid)
         write(log, "\x00 not a transcript at all\n")
         code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
         check("turn end: a transcript it can't read changes nothing — the wait is recorded and reminded as before",
@@ -2183,6 +2212,30 @@ def turn_end_reads_the_transcript(tmp):
         check("turn end: the card the seat printed, passed on in the Chair's own text, is the card shown — the hook "
               "does not send the Chair back for it, and the mark goes",
               code == 0 and not err and not os.path.exists(os.path.join(run, "card-due")), said(code, out, err))
+        due = os.path.join(run, "card-due")
+
+        def card_turn(before, after):
+            """A first card still due, a council status printed before the first dispatch (before) and after it."""
+            write(due, "due\n" + status + "\n")
+            lines.clear()
+            add("user", "Start.")
+            call("Bash", {"command": "council status"}, "Small Council — review\nStatus: " + before + "\n")
+            call("Bash", {"command": "council seat w2 running agent=a8"},
+                 "council: first dispatch — the card is below: pass it on to the user in your reply, as it stands\n"
+                 "Status: " + status + "\n")
+            call("Bash", {"command": "council status"}, "Small Council — review\nStatus: " + after + "\n")
+
+        card_turn("Opened, nothing sent yet", "Two seats at work, none back")
+        add("assistant", [{"type": "text", "text": "Where it stands:\n\nStatus: Two seats at work, none back"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a newer status card (council status after the first dispatch), passed on in the Chair's "
+              "text, is a card shown — no reminder for the first one, and the mark goes",
+              "made its first dispatch" not in err and not os.path.exists(due), said(code, out, err))
+        card_turn("Opened, nothing sent yet", "Two seats at work, none back")
+        add("assistant", [{"type": "text", "text": "Before we start:\n\nStatus: Opened, nothing sent yet"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a card printed before the first dispatch, passed on, is not the card owed — the Chair is "
+              "sent back to show it", code == 2 and "made its first dispatch" in err, said(code, out, err))
     finally:
         GIT_ENV.pop("CLAUDE_CONFIG_DIR", None)
 
@@ -2236,12 +2289,41 @@ def turn_end_keeps_the_question(tmp):
         add("user", "Hmm.")
         add("assistant", [{"type": "text", "text": "Take your time. Any other thoughts?"}])
         run_agent_gate(cmd, stop_input(sid, repo), repo)
-        check("turn end: a question the Chair recorded is never written over", waiting() ==
-              "Ship the plan as it is, or cut task 3?", waiting())
+        check("turn end: a question the Chair recorded is not written over while the owner has not answered it",
+              waiting() == "Ship the plan as it is, or cut task 3?", waiting())
         council(repo, "state", "waiting=your answer in the chat", session=sid)
         run_agent_gate(cmd, stop_input(sid, repo), repo)
         check("turn end: the generic words give way to the question the Chair's text asked",
               waiting() == "Take your time. Any other thoughts?", waiting())
+        add("user", "Leave them out.")
+        add("assistant", [{"type": "text", "text": "Noted. Should the file be named by date?"}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: once the owner has answered (a message typed after the wait), this turn's question takes "
+              "the old one's place, and the Chair is reminded", code == 2
+              and waiting() == "Noted. Should the file be named by date?", said(code, out, err) + " · " + waiting())
+        add("user", "Yes, by date.")
+        add("assistant", [{"type": "text", "text": "Done: the export is written."}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: an answered question with nothing new asked ends the wait — it is never asked again",
+              code == 0 and not err and waiting() == "", said(code, out, err) + " · " + waiting())
+        add("user", "Check the build.")
+        add("assistant", [{"type": "text", "text": "Why does it fail? Let me look."},
+                          {"type": "tool_use", "id": "toolu_q1", "name": "Bash", "input": {"command": "npm test"}}])
+        add("user", [{"type": "tool_result", "tool_use_id": "toolu_q1", "content": "1 failing"}])
+        add("assistant", [{"type": "text", "text": "Fixed: the import was missing, and the tests pass."}])
+        code, out, err, _ = run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a question asked mid-turn, before a tool call, is not the wait — the turn's final text asked "
+              "nothing, so the wait is the generic words", code == 2 and waiting() == "your answer in the chat",
+              said(code, out, err) + " · " + waiting())
+        add("user", "Build it.")
+        report = ("Built. The page is at https://app.test/orders?view=new.\n\n" + "\n".join(
+            "- task %d: the export now writes one row per order and keeps its totals" % n for n in range(1, 40))
+            + "\n\nCost: about 300k tokens. Undo: git reset --hard abc123.\n\nNext: commit and push it?")
+        add("assistant", [{"type": "text", "text": report}])
+        run_agent_gate(cmd, stop_input(sid, repo), repo)
+        check("turn end: a long report with an earlier '?' (a link) keeps its last question — cut from the start, "
+              "never before the Next line", waiting().endswith("Next: commit and push it?")
+              and waiting().startswith("… ") and len(waiting()) <= 1510, waiting())
         council(repo, "state", "waiting=" + want, session=sid)
         code, out, err = council(repo, "run", "status", session=sid)
         check("run status: an open run's saved question is shown under its line, word for word",

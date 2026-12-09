@@ -1,14 +1,17 @@
 """What the session's own transcript says at a turn's end, for council run turn-end (the Stop hook): whether a
 background task the Chair started since the owner's last message is still out (a Bash or PowerShell call run in the
-background, a background agent, a Monitor), whether it passed a run's first status card on to the owner, and the
-question(s) its text asked the owner, which a run's wait keeps word for word. Only
-the file's tail is read (TAIL bytes), found by the session id as council run audit finds it (audit.find_transcript).
-A file it can't find or read answers None, and the hook then does what it did before this reader (D20)."""
+background, a background agent, a Monitor; its end may come as a queued attachment), whether it passed a status card
+on to the owner after a run's first dispatch, which message the owner last typed, and the question(s) the turn's final
+text asked the owner, which a run's wait keeps word for word. Only the file's tail is read (TAIL bytes), found by the
+session id as council run audit finds it (audit.find_transcript). A file it can't find or read answers None, and the
+hook then does what it did before this reader (D20)."""
 from __future__ import annotations
 
 import json
 import re
 from typing import Any, NamedTuple
+
+from council.commands.nudges import CARD_BELOW     # the first dispatch's card follows it
 
 TAIL = 4 * 1024 * 1024
 LAUNCHED = ("Async agent launched", "Command running in background")    # a tool result that says it went on alone
@@ -84,30 +87,77 @@ def background_out(tail: Tail) -> bool:
                 out.add(str(block.get("id", "")))
             elif block.get("type") == "tool_result" and _text(block.get("content")).lstrip().startswith(LAUNCHED):
                 out.add(str(block.get("tool_use_id", "")))
-        if line.get("type") == "user":
-            for ident, rest in NOTICE.findall(_text(_content(line))):
-                if not STILL.search(rest):
-                    out.discard(ident)
+        for ident, rest in NOTICE.findall(_notice(line)):
+            if not STILL.search(rest):
+                out.discard(ident)
     return bool(out - {""})
 
 
+def _notice(line: dict[str, Any]) -> str:
+    """A line's task-notification text: a user line's own, or a queued one Claude Code wrote only as an attachment
+    (a task that ended while the main session was mid-turn: attachment.type queued_command, its commandMode
+    task-notification, the text in its prompt)."""
+    if line.get("type") == "user":
+        return _text(_content(line))
+    held = line.get("attachment")
+    if line.get("type") == "attachment" and isinstance(held, dict) and held.get("type") == "queued_command" \
+            and held.get("commandMode") == "task-notification":
+        return _text(held.get("prompt"))
+    return ""
+
+
+def owner_said(tail: Tail) -> str:
+    """Which message the owner last typed: its uuid, else its words (a transcript without uuids); '' with none."""
+    if tail.prompt < 0:
+        return ""
+    line = tail.lines[tail.prompt]
+    return str(line.get("uuid") or "") or "words:" + " ".join(_text(_content(line)).split())[:200]
+
+
 def asked(tail: Tail, most: int = ASKED) -> str:
-    """The question(s) the Chair's text asked the owner since their last message, word for word on one line: the
-    last text block that holds a '?', from its first line with one to the block's end, at most `most` characters
-    (cut at a word, with '…'); '' when no text since then asks anything."""
-    texts = [str(block.get("text", "")) for line in tail.lines[tail.prompt + 1:] if line.get("type") == "assistant"
-             for block in _blocks(line) if block.get("type") == "text"]
-    last = next((text for text in reversed(texts) if "?" in text), "")
-    lines = last.split("\n")
-    first = next((at for at, line in enumerate(lines) if "?" in line), len(lines))
-    flat = " ".join(" ".join(lines[first:]).split())
-    return flat if len(flat) <= most else flat[:most].rsplit(" ", 1)[0] + " …"
+    """The question(s) the Chair's final text asked the owner, word for word on one line: only the text after the
+    turn's last tool call since the owner's last message, from its first line with a '?' to its end; past `most`
+    characters, to its last line with one, and still past them, cut from the start (at a word, with '…'), so the
+    last question is always kept. '' when that text asks nothing."""
+    texts: list[str] = []
+    for line in tail.lines[tail.prompt + 1:]:
+        if line.get("type") != "assistant":
+            continue
+        for block in _blocks(line):
+            if block.get("type") == "tool_use":
+                texts = []
+            elif block.get("type") == "text":
+                texts.append(str(block.get("text", "")))
+    lines = "\n".join(texts).split("\n")
+    asks = [at for at, line in enumerate(lines) if "?" in line]
+    if not asks:
+        return ""
+    flat = " ".join(" ".join(lines[asks[0]:]).split())
+    if len(flat) > most:
+        flat = " ".join(" ".join(lines[asks[0]:asks[-1] + 1]).split())
+    return flat if len(flat) <= most else "… " + flat[-most:].split(" ", 1)[-1]
 
 
 def relayed(tail: Tail, words: str) -> bool:
-    """Whether the Chair's own text in the tail carries words (a card's Status: line, its first 40 characters, any
-    spacing), as council run audit judges a relayed card."""
-    want = " ".join(words.split())[:40]
-    return bool(want) and any(line.get("type") == "assistant" and block.get("type") == "text"
-                              and want in " ".join(str(block.get("text", "")).split())
-                              for line in tail.lines for block in _blocks(line))
+    """Whether the Chair's own text in the tail passed on a status card, as council run audit judges a relayed card:
+    words (the first card's Status: line, its first 40 characters, any spacing), or the Status: line of any card a
+    tool printed after the first dispatch's (a newer `council status`), in the Chair's text after it."""
+    wanted = {_fold(words)} - {""}
+    dispatched = False
+    for line in tail.lines:
+        for block in _blocks(line):
+            if line.get("type") == "assistant" and block.get("type") == "text":
+                said = " ".join(str(block.get("text", "")).split())
+                if any(want in said for want in wanted):
+                    return True
+            elif block.get("type") == "tool_result":
+                printed = _text(block.get("content"))
+                dispatched = dispatched or CARD_BELOW in printed
+                if dispatched:
+                    wanted |= {_fold(row.split(":", 1)[1]) for row in printed.splitlines()
+                               if row.startswith("Status:")} - {""}
+    return False
+
+
+def _fold(words: str) -> str:
+    return " ".join(words.split())[:40]

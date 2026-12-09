@@ -18,6 +18,15 @@ SEATS = b"slug\tstate\tagent\ttokens\tupdated\tnote\tagents\treported\n"
 EVENTS = b"schema\tseq\tat\ttype\tsubject\tvalue\tdetail\n"
 
 
+def build_plan(size: str = "squad", reader: str = "selected", runner: str = "selected",
+               task: str = "selected") -> bytes:
+    """A build's run plan: its size, and the reader's, the runner's and task-1's dispositions."""
+    rows = [("run", "run", "size", size)] + [("seat", seat, "disposition", value)
+                                             for seat, value in (("reader", reader), ("runner", runner),
+                                                                 ("task-1", task))]
+    return ("kind\tid\tfield\tvalue\treason\n" + "".join("\t".join(cells) + "\tx\n" for cells in rows)).encode()
+
+
 def row(tokens: int | None, chair: int | None, minutes: float | None = 10.0, kind: str = "review",
         model: str = "opus") -> pace_file.Row:
     return pace_file.Row("D", "r", "run", model, tokens, minutes, kind, chair)
@@ -66,8 +75,9 @@ class QuoteTest(support.Scratch):
 
 
 class MeasureTest(support.Scratch):
-    def run_of(self, mode: str, seats: bytes, given: str = ".council/plans/p.md") -> tuple[Path, str]:
-        run = self.run_folder("2026-12-08-090000-" + mode)
+    def run_of(self, mode: str, seats: bytes, given: str = ".council/plans/p.md",
+               at: str = "090000") -> tuple[Path, str]:
+        run = self.run_folder("2026-12-08-%s-%s" % (at, mode))
         (run / "session-state.md").write_bytes(b"status: in-progress\nmode: %s\nphase: deliver\ninput: %s\n"
                                                % (mode.encode(), given.encode()))
         (run / "seats.tsv").write_bytes(SEATS + seats)
@@ -101,8 +111,27 @@ class MeasureTest(support.Scratch):
 
     def test_a_build_without_the_chairs_figure_adds_its_row_and_says_nothing(self) -> None:
         run, home = self.run_of("council-implement", b"task-1\tdone\ta\t300000\tT\t\t1\t1\n")
+        (run / "run-plan.tsv").write_bytes(build_plan())
         self.assertEqual(run_price.measure(run, home, None), "")
         self.assertEqual([(r.kind, r.tokens, r.chair) for r in pace_file.rows(home)], [("implement", 300000, None)])
+
+    def test_a_light_small_or_light_made_full_build_adds_no_row(self) -> None:
+        # The Chair builds a Light run and reads the diff in a Small one: its figure there is an agent's work too, and
+        # would swell the share an ordinary build is quoted.
+        plans = {"light": build_plan(size="solo", reader="skipped", runner="skipped", task="skipped"),
+                 "small": build_plan(reader="skipped"), "light made full": build_plan(task="skipped"), "no plan": b""}
+        for n, (name, plan) in enumerate(plans.items()):
+            with self.subTest(name):
+                run, home = self.run_of("council-implement", b"runner\tdone\ta\t300000\tT\t\t1\t1\n",
+                                        at="10000%d" % n)
+                if plan:
+                    (run / "run-plan.tsv").write_bytes(plan)
+                self.assertEqual(run_price.measure(run, home, 400000), "")
+                self.assertFalse(pace_file.path(home).exists())
+        run, home = self.run_of("council-implement", b"task-1\tdone\ta\t300000\tT\t\t1\t1\n", at="110000")
+        (run / "run-plan.tsv").write_bytes(build_plan())
+        self.assertIn("the next build's quote adds the Chair's own work", run_price.measure(run, home, 60000))
+        self.assertEqual([(r.kind, r.chair) for r in pace_file.rows(home)], [("implement", 60000)])
 
 
 class SessionModelTest(support.Scratch):

@@ -69,7 +69,7 @@ def main(args: cli.Args, words: list[str]) -> int:
     if said:
         cli.warn("council: " + said)
     top = _code_root(args.value("code-root"))
-    paused_now = _pause_old(home, top)
+    paused_now = pause_old(home, top)
     existing, paused = (resolve.names([f for f in resolve.open_runs(home, top, s) if f not in paused_now])
                         for s in ("in-progress", "paused"))
     if existing and not args.value("alongside"):
@@ -98,7 +98,7 @@ def main(args: cli.Args, words: list[str]) -> int:
     return 0
 
 
-def _pause_old(home: str, top: str) -> list[str]:
+def pause_old(home: str, top: str) -> list[str]:
     """Each run in progress on this tree that an older Small Council opened on a path this version can't carry on
     (stages.old_path, D77) closed paused, as `council run close --status paused` closes it, with one line each. A run
     this version can resume is left as it is, and so is one whose close is refused: the refusal below names it.
@@ -120,11 +120,14 @@ def _pause_old(home: str, top: str) -> list[str]:
                 run_close.main(cli.parse(["--run", folder, "--status", "paused"]), [])
         except (cli.Refusal, OSError, paths.RecordError):
             continue
+        except Exception:  # noqa: BLE001 — a close that fails another way leaves the run open, refused below (D19)
+            from council.records import locks
+            locks.release_mine(Path(where.native(folder)) / "close.lock")    # the failed close took it
+            continue
         cli.warn("council: run %s was opened by an older Small Council and can't be carried on (%s) — closed it "
                  "paused; its files stay in %s" % (folder.rsplit("/", 1)[-1], why, folder))
         done.append(folder)
     return done
-
 
 def _theirs(home: str, top: str, session: str) -> str:
     """When an in-progress run here is driven by another session: which, and that resuming or abandoning it is the
@@ -172,10 +175,6 @@ def _folder(home: str, mode: str, top: str, session: str) -> tuple[str, str]:
         if need is not None and not need.is_file():
             raise cli.Refusal("%s template is missing: %s" % (what, need.as_posix()))
     head = git.text(top, "rev-parse", "-q", "--verify", "HEAD") or ""
-    _write(native / paths.STATE, "status: in-progress\nmode: %s\nphase: convene\nupdated: %s\nopened: %s\n"
-           "code-root: %s\nsession: %s\nplan-schema: 1\nevents-schema: 1\nsize:\nbase:\nstart-head: %s\n"
-           "deliverable:\nnext: %s\n%s\n" % (mode, clock.now_min(), clock.now_sec(), top, session, head, INIT_NEXT
-                                             if init else state_write.COUNCIL_NEXT_AT_OPEN, state_write.DECISIONS))
     name = run.rsplit("/", 1)[1]
     quote = run_price.quote(home, mode, session)
     _fill(template, native / plan_file.NAME, run, RUN=name, MODE=mode, AGENT_CAP=str(config.agent_cap(home)),
@@ -184,6 +183,12 @@ def _folder(home: str, mode: str, top: str, session: str) -> tuple[str, str]:
         from council.commands import book    # the book's paths, as council book prints them (D52)
         _fill(brief, native / run_files.BRIEF, run, RUN=name, RUN_DIR=run, CODE_ROOT=top, HOME=home, MODE=mode,
               BOOK="\n".join(book.read_first(home)), KNOWN=book.known(home), **brief_lines(mode))
+    # The state last of the run's first files: a run in progress with no brief.md reads as an older version's
+    # (stages.old_path), so a second `run open` in between would close this one paused.
+    _write(native / paths.STATE, "status: in-progress\nmode: %s\nphase: convene\nupdated: %s\nopened: %s\n"
+           "code-root: %s\nsession: %s\nplan-schema: 1\nevents-schema: 1\nsize:\nbase:\nstart-head: %s\n"
+           "deliverable:\nnext: %s\n%s\n" % (mode, clock.now_min(), clock.now_sec(), top, session, head, INIT_NEXT
+                                             if init else state_write.COUNCIL_NEXT_AT_OPEN, state_write.DECISIONS))
     _write(native / "log.md", "# Run log — %s · opened %s\n" % (mode, clock.now_sec()))
     _write(native / seats.SEATS, "\t".join(seat_write.HEADER) + "\n")
     return run, run_price.said(quote)

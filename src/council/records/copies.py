@@ -42,9 +42,11 @@ def folder(run: str | Path, seat: str) -> Path:
 
 
 def root() -> Path:
-    """The folder every copy goes under, <tmp>/council-copies: the permission rules council-init offers name it."""
+    """The folder every copy goes under, <tmp>/council-copies: the permission rules council-init offers name it. The
+    temporary folder by its real path (a long name, not an 8.3 one like GUYCO~1; links followed), the one Claude Code
+    matches a rule against."""
     import tempfile      # only a copy's folder needs it (D34)
-    return Path(tempfile.gettempdir()) / FOLDER
+    return Path(os.path.realpath(tempfile.gettempdir())) / FOLDER
 
 
 def setup(home: str | Path | None) -> str:

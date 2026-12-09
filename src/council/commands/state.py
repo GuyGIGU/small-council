@@ -12,6 +12,7 @@ STATUSES = ("in-progress", "paused", "complete", "abandoned")
 PLANNED = ("build", "work", "judge", "challenge", "deliver", "learn")   # need a valid plan
 BLANK = " \t\n\v\f\r"
 BACKUP = "backup"        # restore=: a build outside git (the owner declined git init) copies files instead
+GO_AT = {"council-implement": "convene"}  # the stage a mode quotes its cost and asks the go at; any other: prepare
 FILLED = "state: size recorded from the run plan at the owner's go: "   # council run audit reads this line
 
 
@@ -40,12 +41,16 @@ def main(args: cli.Args, words: list[str]) -> int:
 
 def _size_at_go(run: Path, words: list[str]) -> str:
     """The size and cost the owner approved, for a run whose state has no size yet, taken from its plan when the go
-    is recorded (a whole run's decision=, no size= beside it): '<size> — <n> seat(s), est. ~<k>k tokens (from the
-    run plan)', the form council run audit asks for; '' when a size is on record or the plan gives none."""
+    is recorded (a whole run's decision=, no size= beside it) at the stage its mode quotes the cost (GO_AT):
+    '<size> — <n> seat(s), est. ~<k>k tokens (from the run plan)', the form council run audit asks for; '' when a
+    size is on record, the plan gives none, or the ruling comes at another stage (an early question's answer)."""
     if not any(word.startswith("decision=") for word in words) or any(word.startswith(("size=", "task="))
                                                                      for word in words) or resolve.field(run, "size") \
             or resolve.field(run, "status") in ("complete", "abandoned"):
         return ""                                       # a closed run's late ruling records only the ruling
+    phase = next((word[6:] for word in reversed(words) if word.startswith("phase=")), resolve.field(run, "phase"))
+    if phase != GO_AT.get(resolve.field(run, "mode"), "prepare"):
+        return ""                                       # an earlier ruling: the owner has not been quoted yet
     from council.records import plan as run_plan       # only a go with no size on record reads the plan
     rows = run_plan.keyed(run_plan.text(run))
     size, tokens = rows.get(("run", "run", "size"), ""), run_plan.budget(run, "estimated-tokens")

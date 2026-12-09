@@ -3,11 +3,12 @@ the user's decisions under the state lock, keeps next: and updated:, and records
 phase, status or wait makes. clear_waiting (wait_over) is a thin caller."""
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from typing import NamedTuple
 
 from council import clock
-from council.records import bytewise, cells, events, locks, paths, redact, stages
+from council.records import bytewise, cells, events, locks, paths, redact, run_files, stages
 from council.records.state import field, path, text
 
 COUNCIL_NEXT_AT_OPEN = stages.COUNCIL_NEXT_AT_OPEN    # frozen name (architecture section 6)
@@ -163,13 +164,16 @@ def _event(run: Path, what: str, value: str, detail: str, closing: bool = False)
 
 
 def clear_waiting(run: Path) -> bool:
-    """wait_over: the run moves on, so its wait is cleared silently; False when there was none or it failed."""
+    """wait_over: the run moves on, so its wait is cleared silently, and the turn-end hook's stretch mark with it (a
+    later wait is a new one); False when there was none or it failed."""
     if not field(text(run), "waiting") or closed(run):
         return False
     try:
         change(run, ["waiting="])
     except StateError:
         return False
+    with contextlib.suppress(OSError):         # the run moved past the wait: the next one is a new stretch
+        (Path(run) / run_files.WAIT_MARK).unlink()
     return True
 
 

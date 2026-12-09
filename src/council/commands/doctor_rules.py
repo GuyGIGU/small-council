@@ -69,10 +69,10 @@ def allowed(root: str, key: str = "allow") -> list[str] | None:
 
 
 def unlisted(given: list[str]) -> list[str]:
-    """The folders() a project's additionalDirectories lacks, compared as paths (slashes and case as the system reads
-    them)."""
+    """The folders() a project's additionalDirectories lacks, compared as real paths (slashes and case as the system
+    reads them, a short 8.3 name or a link as the folder it names)."""
     def same(path: str) -> str:
-        return os.path.normcase(os.path.normpath(os.path.expanduser(path)))
+        return os.path.normcase(os.path.realpath(os.path.expanduser(path)))
     have = {same(path) for path in given}
     return [folder for folder in folders() if same(folder) not in have]
 

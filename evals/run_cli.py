@@ -3631,6 +3631,10 @@ def state_size_at_the_go(tmp):
         return m.group(1).strip() if m else ""
 
     plan = os.path.join(run, "run-plan.tsv")
+    code, out, err = council(repo, "state", "decision=leave cancelled orders out")
+    check("state decision: an early ruling (Convene, before the cost is quoted at Prepare) records no size — the "
+          "owner has approved no cost yet", code == 0 and size() == "" and "size recorded" not in out, out + err)
+    council(repo, "state", "phase=prepare")
     write(plan, re.sub(r"(?m)^(budget\trun\testimated-tokens\t)[^\t\n]*", r"\g<1><pending>", read(plan)))
     code, out, err = council(repo, "state", "decision=yes, go ahead")
     check("state decision: a plan whose cost is not set yet (<pending>) records no size — nothing is made up",
@@ -3653,6 +3657,19 @@ def state_size_at_the_go(tmp):
     code, out, err = council(repo, "state", "decision=go", "size=solo — just me")
     check("state decision: a size= given beside the go is the one recorded", code == 0 and size() == "solo — just me"
           and "size recorded" not in out, out + err)
+    council(repo, "run", "close", "--status", "abandoned")
+    _, out, _ = council(repo, "run", "open", "council-plan")     # /council: its quote and go come before Prepare
+    run = out.strip().splitlines()[-1]
+    st = os.path.join(run, "session-state.md")
+    write_plan(run, selected=("chair", "designer"), size="squad", estimated_tokens=300000)
+    code, out, err = council(repo, "state", "decision=yes, by date")
+    check("state decision: /council's step-1 answer, in Convene, records no size", code == 0 and size() == "", out + err)
+    code, out, err = council(repo, "state", "phase=prepare", "decision=yes, build it at that cost")
+    check("state decision: /council's go, recorded with the step into Prepare, records the plan's size and cost",
+          code == 0 and size().startswith("squad — ") and "size recorded from the run plan" in out, out + err)
+    code, out, err = council(repo, "state", "phase=prepare")
+    check("state phase=prepare: council-plan's own step into Prepare, after /council's go took it, is no error",
+          code == 0, out + err)
 
 
 @part("lifecycle")
@@ -10000,6 +10017,10 @@ def old_run_paused_by_open(tmp):
           and "it entered brief" in said[0] and old.replace("\\", "/") in said[0].replace("\\", "/")
           and os.path.isdir(new) and new != old, out + err)
     check("run open: stdout is still the new run's path alone", out.strip() == new, out)
+    made = {f: os.stat(os.path.join(new, f)).st_mtime_ns for f in ("brief.md", "run-plan.tsv", "session-state.md")}
+    check("run open: a new run's brief and plan are written before its state, so no run open in between can take it "
+          "for an older version's run (no brief.md) and pause it",
+          made["brief.md"] <= made["session-state.md"] and made["run-plan.tsv"] <= made["session-state.md"], str(made))
     council(repo, "run", "close", "--run", os.path.basename(new), "--status", "abandoned")
     keep = council(repo, "run", "open", "council-plan")[1].strip().splitlines()[-1]
     code, out, err = council(repo, "run", "open", "council-review")
