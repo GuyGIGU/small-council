@@ -5,12 +5,15 @@ the edits no round holds off it into patches/T<n>-held.patch, and patch apply <t
 (patch_apply).
 
 save reads the round's report head (`<run>/report-<n>.md` unless another file is named), takes the round's diff
-(from the run's last saved round, else the commit the run opened on, to the files on disk now) and refuses the
-round — saving nothing — when the head can't be read, a fix gives no cause or one that hasn't earned a code
-change, a test, assertion or document rule went with no word in Removed, or it is a third fix round in the same
-files with no redesign. Otherwise it saves the patch, its record and the task's history, and names the files
+(from the run's last saved round, else the commit the run opened on, to the files on disk now; what a merge made
+after that round brought in is left out, merged.py) and refuses the round — saving nothing — when the head can't be
+read, a fix gives no cause or one that hasn't earned a code change, a test, assertion or rule (a line of CLAUDE.md,
+AGENTS.md or the book) went with no word in Removed, or it is a third fix round in the same files with no redesign.
+Otherwise it saves the patch, its record and the task's history, and names the files
 outside the task's slice and the lines that look like a workaround, as questions for the verifier. A second save by
-the builder now at work (rounds.same_dispatch) replaces the round it saved: same number, diffed from where it was."""
+the builder now at work (rounds.same_dispatch) replaces the round it saved: same number, diffed from where it was.
+A task whose seat has its own copy (D82, council copy make) saves its round from the copy, diffed from the commit the
+copy was made at; every check above still applies."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -18,7 +21,7 @@ from pathlib import Path
 from council import clock, diff, git
 from council.commands import cli, gate_output, patch_checks, patch_history, resolve, task_slice
 from council.records import home as where
-from council.records import patches, report_head, tasks
+from council.records import copies, patches, report_head, tasks
 
 USAGE = ("usage: council patch save <task> [<report>] [--base <rev>] | patch show <task> | patch apply|revert <task> "
          "[--round <r>] | patch hold <task> | patch apply <task> --held [--run <folder>]")
@@ -64,26 +67,28 @@ def save(run: Path, task: int, report: Path, base: str) -> int:
     head, wrong = report_head.read(report)
     if head is None:
         _refuse(task, ["the head of %s can't be read: %s" % (report.as_posix(), problem) for problem in wrong])
-    top = resolve.field(run, "code-root") or where.this_tree()
+    held = copies.of(run, "task-%d" % task)
+    top = held.path if held else resolve.field(run, "code-root") or where.this_tree()
     every, earlier = patches.rounds(run), patches.rounds(run, task)
-    again = _again(run, task, every, earlier)
+    again = _again(run, task, every, earlier, held)
     if again:
-        every, earlier = every[:-1], earlier[:-1]
-    start = start_of(run, top, base, every)
+        every, earlier = [one for one in every if one != again], earlier[:-1]
+    start = base or held.tree if held else start_of(run, top, base, every)
     tree = git.files_tree(top)
     if not tree:
         raise cli.Refusal("can't read the files in %s as a git tree — patch save needs the code root in git" % top)
+    start, apart = (start, []) if held or base else _merged_out(run, top, every, start, tree)
     data = round_diff(top, start, tree, "council patch save %d --base <rev>" % task)
     found = diff.files(data.decode("utf-8", "surrogateescape"))
     files = [file.path for file in found]
-    problems = _problems(run, task, head, earlier, found, files)
+    problems = _problems(run, task, head, counted(run, earlier, held), found, files)
     if problems:
         _refuse(task, problems)
     out, cut = _slice(run, task, files)
-    one = patches.Round(task, len(earlier) + 1, max([r.seq for r in every], default=0) + 1,
+    one = patches.Round(task, len(earlier) + 1, again.seq if again else patches.next_seq(run),
                         clock.now_utc(), start, tree, files,
                         sum(len(f.added) for f in found), sum(len(f.removed) for f in found), head._asdict(),
-                        out, [list(sign) for sign in patch_checks.signs(found)], cut)
+                        out, [list(sign) for sign in patch_checks.signs(found)], cut, held.seat if held else "")
     try:
         saved = patches.write(run, one, data)
         story = patches.write_history(run, task, patch_history.lines(run, task))
@@ -94,16 +99,44 @@ def save(run: Path, task: int, report: Path, base: str) -> int:
         cli.say("patch: round %d replaces the round %d this builder saved before (%s) — its seat has not been recorded "
                 "done since, so this is no fix round" % (one.round, again.round, again.at))
     patch_history.said(one, saved, story)
+    if apart:
+        cli.say("patch: %d file(s) a merge brought in after the last round are left out of this round: %s"
+                % (len(apart), ", ".join(apart[:8]) + (" …" if len(apart) > 8 else "")))
     return 0
 
 
-def _again(run: Path, task: int, every: list[patches.Round], earlier: list[patches.Round]) -> patches.Round | None:
-    """The round this save replaces: the task's last, when it is the run's last and was saved by the builder now at
-    work (rounds.same_dispatch); None when this save is a new round."""
-    if not earlier or every[-1] != earlier[-1]:
+def _merged_out(run: Path, top: str, every: list[patches.Round], start: str, tree: str) -> tuple[str, list[str]]:
+    """The round's start with what a merge brought in after the last round already on it (merged.based), and those
+    files; (start, []) when no merge brought any."""
+    from council.commands import merged       # git log, only for a round in the code root
+    code, data = git.run(top, "diff", "--name-only", "--no-renames", start, tree, *git.between(), names=True)
+    files = [name for name in data.decode("utf-8", "surrogateescape").split("\n") if name] if code == 0 else []
+    apart = merged.of_run(run, top, since(run, every)[0], tree, files)
+    return merged.based(top, start, tree, apart), apart
+
+
+def _again(run: Path, task: int, every: list[patches.Round], earlier: list[patches.Round],
+           held: copies.Copy | None) -> patches.Round | None:
+    """The round this save replaces: the task's last, when it was saved by the builder now at work
+    (rounds.same_dispatch) and nothing was saved on its files since — the run's last round in the code root, or in a
+    copy the copy's own last; None when this save is a new round."""
+    if not earlier:
+        return None
+    if held and (earlier[-1].copy != held.seat or earlier[-1].base != held.tree):
+        return None
+    if not held and every[-1] != earlier[-1]:
         return None
     from council.commands import rounds    # datetime, only once a task has a round (D34)
     return earlier[-1] if rounds.same_dispatch(run, task, earlier[-1].at) else None
+
+
+def counted(run: Path, earlier: list[patches.Round], held: copies.Copy | None) -> list[patches.Round]:
+    """The task's earlier rounds that make this one a fix: every round in the code root, a round from a copy that was
+    joined onto it, and the rounds in this same copy. A round from a copy that was never joined (its join clashed, so
+    the task is built again on the joined project) built nothing there."""
+    joined = {(join.task, join.round) for join in patches.joins(run)}
+    return [one for one in earlier if not one.copy or (one.task, one.round) in joined
+            or (held is not None and one.copy == held.seat and one.base == held.tree)]
 
 
 def round_diff(top: str, start: str, tree: str, base_step: str) -> bytes:
@@ -125,10 +158,18 @@ def _refuse(task: int, problems: list[str]) -> None:
 
 
 def since(run: Path, every: list[patches.Round]) -> tuple[patches.Round | None, str]:
-    """What a round is diffed from with no --base: the run's last saved round and its tree; else no round and the
-    commit the run opened on (start-head; '' when it records none). council context build names it in a pack."""
-    if every:
-        return every[-1], every[-1].tree
+    """What a round in the code root is diffed from with no --base: the run's last saved round there and its tree, or
+    the last round joined from a seat's copy (council patch apply) and the code root's tree after the join, whichever
+    came last; else no round and the commit the run opened on (start-head; '' when it records none). A round saved in
+    a copy, not yet joined, is no change to the code root. council context build names it in a pack."""
+    points = [(one.seq, one, one.tree) for one in every if not one.copy]
+    for join in patches.joins(run):
+        kept = next((one for one in every if (one.task, one.round) == (join.task, join.round)), None)
+        if kept:
+            points.append((join.seq, kept, join.tree))
+    if points:
+        _, last, tree = max(points, key=lambda point: point[0])
+        return last, tree
     return None, resolve.field(run, "start-head")
 
 
@@ -157,7 +198,9 @@ def _problems(run: Path, task: int, head: report_head.Head, earlier: list[patche
         out.append("the cause is %s: it hasn't earned a code change. Measure it first — a probe whose output "
                    "settles it (references/run/repair-loop.md, Unknowns) — then write state: REPRODUCED or "
                    "OBSERVED; or take the change out and return NEEDS: <question>" % head.state)
-    missing = patch_checks.unlisted(patch_checks.removals(found), head.removed, head.removed_none())
+    root = resolve.field(run, "code-root") or where.this_tree()
+    rules = patch_checks.book_paths(where.run_home(run), where.native(root)) if root not in ("", "-") else frozenset()
+    missing = patch_checks.unlisted(patch_checks.removals(found, rules), head.removed, head.removed_none())
     for item in missing[:10]:
         out.append("%s removed, and the head's Removed line doesn't name it: %s:%d %s" % (
             item.kind, item.path, item.line, item.name or gate_output.clip(item.text, 70)))

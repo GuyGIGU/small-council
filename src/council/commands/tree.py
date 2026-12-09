@@ -1,8 +1,8 @@
 """council tree: the build's task tree, printed from its files and nothing else (docs/design/task-tree.md, section 1).
 The request in the user's words (ask.md), then the plan's tasks grouped by the Serves quote each gives, in plan
 order, each with the tasks it depends on, what it rests on, its proof gates, its saved rounds, the Converge table's
-result and a seat's NEEDS: return (a stop build_seat reads as resolved shows as was stopped). After a
-compaction the Chair resumes from this view, not from memory."""
+result and a seat's NEEDS: return (a stop build_seat reads as resolved shows as was stopped), then the tasks that may
+start together (D82). After a compaction the Chair resumes from this view, not from memory."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -52,7 +52,22 @@ def lines(run: Path, named: str, found: list[tasks.Task]) -> list[str]:
     if unclaimed:
         out += ["", "NEEDS: from seats whose slug names no task of the plan:"]
         out += ["  %s: %s" % pair for pair in unclaimed]
-    return out
+    return out + ([""] + together(run, found) if found else [])
+
+
+def together(run: Path, found: list[tasks.Task]) -> list[str]:
+    """The next wave, by records.waves' rule (D82): the tasks that may start together, each in its own copy when
+    more than one builds at once."""
+    wave, started, limit = build_seat.wave(run, found)
+    fresh = ["task-%d" % number for number in wave if number not in started]
+    beside = " beside %s (started)" % ", ".join("task-%d" % number for number in started) if started else ""
+    if not fresh:
+        return ["may start together: none now — %s" % (
+            "wait for the line of %s" % ", ".join("task-%d" % number for number in started) if started else
+            "every task is done, or waits on one that is not")]
+    return ["may start together: %s%s · builders at once: %d%s" % (
+        ", ".join(fresh), beside, limit, " — each in its own copy: council copy make <task> before it is queued"
+        if len(wave) > 1 else "")]
 
 
 def _request(run: Path) -> list[str]:

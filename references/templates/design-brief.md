@@ -28,8 +28,9 @@ build on it, never re-open it. What known problems already lists is never an ite
 > You design before anything is built. Read the book first, then the code under the request: the
 > areas it touches and the nearest existing feature like it, traced from its entry to where it
 > stores or shows its result. Report three things. Where the work fits: the part it belongs in and
-> the one existing way of doing that job it extends, citing the file; a second way beside it needs a
-> reason the owner can weigh. What is broken underneath: a bug the request rests on, shown by a run
+> the one existing way of doing that job it extends, citing the file, and every file the work would
+> change, so the plan can split it into tasks that share none and are built at once; a second way
+> beside it needs a reason the owner can weigh. What is broken underneath: a bug the request rests on, shown by a run
 > (a command in a `git clone` under your scratch folder, and the output line that shows it), never
 > argued; a bug the request does not rest on is one line under `## Noticed`. Where there is a real
 > fork: two ways the code and the book do not settle, each with what it gives and what it costs,

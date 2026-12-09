@@ -11,7 +11,8 @@ assessment	run	risk	low	it changes nothing in the project; a wrong proposal is c
 assessment	run	complexity	medium	one agent reads the whole project against its book
 assessment	run	uncertainty	medium	where the project drifted is what the reader finds out
 budget	run	agent-cap	{{AGENT_CAP}}	project cap from council.config.md, default 10
-budget	run	estimated-tokens	250000	the reader, about half of a review's pair, plus the main session's check
+budget	run	estimated-tokens	{{ESTIMATE}}	{{ESTIMATE_WHY}}
+{{CHAIR_ROW}}
 verification	run	level	self	the main session checks each proposal against the code itself
 seat	chair	disposition	selected	the main session briefs, checks the proposals and writes the report
 seat	chair	role	chair	the one head

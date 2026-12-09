@@ -73,19 +73,23 @@ def event_rows(run: Path) -> list[dict[str, Any]]:
         raise RepairError(str(exc)) from exc
 
 
-def event_for(run: Path, gate: str) -> dict[str, Any]:
+def event_for(run: Path, gate: str, copy: str = "") -> dict[str, Any]:
+    """The gate's last gate.finished event in its root: the code root's, or (copy) that build seat's own copy's."""
     latest = next((row for row in reversed(event_rows(run))
-                   if row["type"] == "gate.finished" and row["subject"] == gate), None)
+                   if row["type"] == "gate.finished" and row["subject"] == gate
+                   and event_stream.details(row["detail"]).get("copy", "") == copy), None)
     if latest is None:
         raise RepairError("no recorded gate.finished event for " + gate)
     return latest
 
 
-def gate_result(run: Path, gate: str) -> tuple[Any, ...]:
+def gate_result(run: Path, gate: str, copy: str = "") -> tuple[Any, ...]:
+    """The gate's last run as its files and its event hold it: gates/<name>.*, or gates/<seat>/<name>.* for a gate run
+    in a build seat's own copy (D82)."""
     slug = gate_files.slug(gate)
     if not slug or slug in (".", ".."):
         raise RepairError("invalid gate name")
-    verdict_path, output_path = gate_files.files(run, slug)
+    verdict_path, output_path = gate_files.files(run, slug, under=copy)
     verdict_bytes = artifact(verdict_path)
     output_bytes = artifact(output_path)
     try:
@@ -96,7 +100,7 @@ def gate_result(run: Path, gate: str) -> tuple[Any, ...]:
             not isinstance(verdict.get("command"), str) or
             type(verdict.get("exit")) is not int):
         raise RepairError("gate verdict does not match the requested gate")
-    event = event_for(run, gate)
+    event = event_for(run, gate, copy)
     if event["value"] != ("passed" if verdict["exit"] == 0 else "failed"):
         raise RepairError("latest gate event and verdict disagree")
     detail = event_stream.details(event["detail"])
@@ -160,10 +164,10 @@ def baseline(run: Path, slug: str, gate: str) -> str:
     return "empty" if b"changed: no files matched" in output else "green"
 
 
-def record(run: Path, task: str, gate: str) -> int:
+def record(run: Path, task: str, gate: str, copy: str = "") -> int:
     if not TASK.fullmatch(task) or not gate:
         raise RepairError("task must be a short safe id and gate must be named")
-    slug, verdict_bytes, output_bytes, verdict, event, detail = gate_result(run, gate)
+    slug, verdict_bytes, output_bytes, verdict, event, detail = gate_result(run, gate, copy)
     rows = load_ledger(run)
     if rows:
         inspect_rows(run, rows, check=True)
@@ -207,6 +211,7 @@ def record(run: Path, task: str, gate: str) -> int:
         "lens": lens, "baseline": baseline(run, slug, gate), "action": action,
         "proof_json": proof_base + ".json", "proof_text": proof_base + ".txt",
         "proof_sha256": hashlib.sha256(verdict_bytes + b"\n" + output_bytes).hexdigest(),
+        **({"copy": copy} if copy else {}),    # a gate run in a build seat's own copy: its trail is that copy's
     }
     atomic_bytes(proof_json, verdict_bytes)
     atomic_bytes(proof_text, output_bytes)
@@ -311,12 +316,14 @@ def allowances(run: Path) -> set[tuple[str, str]]:
     return {(cells[1], cells[3]) for cells in rows if len(cells) >= 5}
 
 
-def trail(run: Path, gate: str) -> tuple[str, str, str]:
+def trail(run: Path, gate: str, copy: str = "") -> tuple[str, str, str]:
     """One gate's repair state for bin/council, which refuses a stopped gate and names the task to
     record a failure under: none, open (its task), resolved, stop (its task and the stop's event seq)
-    or allowed (the user's go is on record; a fresh task id, since the stopped trail stays closed)."""
+    or allowed (the user's go is on record; a fresh task id, since the stopped trail stays closed).
+    A trail is kept per root: the code root's, and each build seat's own copy's (copy, D82), so one
+    builder's pass never closes another's open trail."""
     ledger = load_ledger(run)
-    rows = [row for row in ledger if row.get("gate") == gate]
+    rows = [row for row in ledger if row.get("gate") == gate and row.get("copy", "") == copy]
     if not rows or rows[-1].get("action") == "resolved":
         return ("none" if not rows else "resolved"), "-", "-"
     task = str(rows[-1].get("task"))
@@ -362,6 +369,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("task", nargs="?")
     parser.add_argument("gate", nargs="?")
     parser.add_argument("--run", required=True, type=Path)
+    parser.add_argument("--copy", default="")      # a build seat whose own copy the gate ran in (D82)
     args = parser.parse_args(argv)
     run = args.run.absolute()
     if run.is_symlink() or not run.is_dir():
@@ -372,11 +380,11 @@ def main(argv: list[str]) -> int:
     if args.action == "record":
         if args.task is None or args.gate is None:
             parser.error("record needs a task id and gate name")
-        return record(run, args.task, args.gate)
+        return record(run, args.task, args.gate, args.copy)
     if args.action == "trail":                 # bin/council's question: trail <gate>
         if args.task is None or args.gate is not None:
             parser.error("trail takes one gate name")
-        print("\t".join(trail(run, args.task)))
+        print("\t".join(trail(run, args.task, args.copy)))
         return 0
     if args.action == "free":                  # bin/council's question: free <task> <gate>
         if args.task is None or args.gate is None:

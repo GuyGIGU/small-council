@@ -1,6 +1,6 @@
 ---
 name: council-health
-description: Small Council health pass — one agent reads the whole project against its book (the design page, the stack page, the decisions log, known problems) and finds where the code drifted from it; you get a handful of refactors, each with its cost, its reason and whether it can be undone, checked against the code before you see it, and the rest kept in known problems. Builds nothing. Use for "how healthy is the project?", "where has it drifted?", "what should we refactor?" or /council-health. Propose its cost first.
+description: Small Council health pass — one agent reads the whole project against its book (the design page, the stack page, the decisions log, known problems) and finds where the code drifted from it; you get a handful of refactors, each with its cost, its reason and whether it can be undone, checked against the code first, the rest kept in known problems. Builds nothing. Use for any question on the whole project's quality or health ("is the code quality any good?", "are we healthy?", "does it follow hygiene?", "what should we refactor?") or /council-health, not a code review. Propose its cost first.
 ---
 
 # Council Health
@@ -35,8 +35,8 @@ redirect to a file and read that.
    `none` where there is nothing.
 6. **The estimate, in plain terms:** one agent reads the whole project against its book and says
    where it drifted and what would bring it back; you check each proposal against the code before
-   the owner sees it. Tokens: the plan's `estimated-tokens` (250k), and 250k more only if an item
-   needs the runner. Time: about 20 minutes. Where the report will be saved.
+   the owner sees it. Tokens: as `council run open` said them, the Chair's share on its own line,
+   and 250k more only if an item needs the runner. Time: about 20 minutes. Where the report will be saved.
 7. **Approval.** `/council-health`, or the owner's word to go ahead, approves it while the config's
    `approve without asking` reaches squad and the estimate is within any token ceiling they gave.
    Otherwise ask, with `council state waiting="<the question>"`; on their yes,
@@ -127,8 +127,9 @@ When the owner waves off a kind of item, record it in their words with
 1. `council state phase=learn`, then `council run close`. Tell the owner its warnings and each FAIL
    line, in plain words.
 2. Delete `<run>/scratch`, the runner's clone.
-3. End with one question: *build the proposals you pick with council-implement?* On a yes, hand it
-   the report's path; each picked proposal is a task, its `Fix:` line the ask.
+3. End with one `Next:` line (`${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`, The one
+   next step): *build the proposals you pick with council-implement?* On a yes, hand it the
+   report's path; each picked proposal is a task, its `Fix:` line the ask. None: *Next: nothing.*
 
 The owner can stop at any time: "give me what you have" is a partial report (status partial);
 "stop for tonight" is `council run close --status paused`.

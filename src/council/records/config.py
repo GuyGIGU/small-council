@@ -2,8 +2,8 @@
 default, and one rule for the headings the helper looks for (cells.heading).
 
 A setting's line is the first `- key: value` (or `* key: value`) line anywhere in the file. Its key matches whatever
-its capitals and spacing; its value loses the carriage return, an HTML comment, a trailing `# note` and a trailing
-`(note)`, and is compared lower-cased. A value a setting can't read is never silently its default: the setting's
+its capitals and spacing; its value loses the carriage return, an HTML comment, a trailing `# note` and the `(note)`s
+it ends with, and is compared lower-cased. A value a setting can't read is never silently its default: the setting's
 reader says once on stderr which line it read and what it used instead (unread), and `council doctor` reports the
 line as an error with the values allowed (problems).
 """
@@ -22,7 +22,7 @@ AGENT_CAP = 10
 SPACE = "[ \t\n\r\f\v]"  # sed's [[:space:]]
 MAX_PER_WORKER = 1000000
 # The roles `- estimates:` may name. The Chair still prices two: builder (a build's builder; 500k without it) and
-# verifier (a post-game's checker). review, plan and converge are read without complaint and price nothing (D56, D60).
+# verifier. review, plan and converge are read without complaint and price nothing: runs are priced from history (D84).
 ESTIMATE_ROLES = ("review", "plan", "builder", "verifier", "converge")
 BOM = "﻿"
 
@@ -80,7 +80,7 @@ def pref_of(text: str, number: int = 0) -> Pref | None:
         return None
     said = re.sub(r"<!--.*\Z", "", found.group(2).replace("\r", ""), flags=re.S)
     said = re.sub(r"(\A|[ \t])#.*\Z", "", said, flags=re.S)
-    said = re.sub(r"[ \t]+", " ", re.sub(r"[ \t]*\([^()]*\)[ \t]*\Z", "", said)).strip(" ")
+    said = re.sub(r"[ \t]+", " ", re.sub(r"(?:[ \t]*\([^()]*\))+[ \t]*\Z", "", said)).strip(" ")
     return Pref(bytewise.lower(re.sub(r"[ \t]+", " ", found.group(1))), said, bytewise.lower(said), number)
 
 
@@ -142,6 +142,14 @@ def with_pref(data: bytes, key: str, value: str, after: str = "", at_end: bool =
     if has is None and at is None:
         out += [cr, b"## Run preferences" + cr, line]
     return b"".join(record + b"\n" for record in out)
+
+
+def put(home: str | Path, key: str, value: str, after: str = "", at_end: bool = False) -> None:
+    """The config on disk with `- <key>: <value>` written by with_pref, through paths.atomic_write: council gates
+    timed's checks time and a build close's measured figures (D81). OSError when it can't be read or written."""
+    settings = path(home)
+    data = with_pref(settings.read_bytes(), key, value, after=after, at_end=at_end)
+    paths.atomic_write(settings, data, ".config-", keep_mode=True)
 
 
 def _key_of(line: bytes) -> str:
@@ -273,32 +281,39 @@ def gate_time_limit(home: str | Path) -> tuple[int | None, str]:
 
 
 CHECKS_TAKE = "checks take"
+TASKS_TAKE = "tasks take"                        # a build task's minutes, measured at a build's close (D81)
 MAX_MINUTES = 1440                               # a day: the longest the checks' time is taken to be
 
 
 def minutes(raw: str) -> int | None:
-    """A checks' time as written ('25', '25 min', '25 minutes'): a whole number of minutes from 1 to 1440, else None."""
-    found = re.fullmatch(r"([0-9]{1,12})[ \t]*(?:min|mins|minute|minutes)?", raw.strip(" \t"))
-    number = int(found.group(1)) if found else 0
+    """A checks' time as written ('25', '9.4', '25 min'): minutes from 1 to 1440, a part one rounded up; else None."""
+    found = re.fullmatch(r"([0-9]{1,12})(?:\.([0-9]{1,9}))?[ \t]*(?:min|mins|minute|minutes)?", raw.strip(" \t"))
+    number = int(found.group(1)) + bool((found.group(2) or "").strip("0")) if found else 0
     return number if 1 <= number <= MAX_MINUTES else None
 
 
-def checks_take(home: str | Path | None) -> int | None:
+def checks_take(home: str | Path | None, key: str = CHECKS_TAKE) -> int | None:
     """`- checks take: <n> min (measured <date>)`, the minutes a review's runner measured its checks at (written by
-    council gates timed); None with no line — not measured yet — or (said once on stderr) one it can't read."""
-    found = pref(home, CHECKS_TAKE)
+    council gates timed), or with TASKS_TAKE `- tasks take:`, a build task's (written by a build's close, D81); None
+    with no line — not measured yet — or (said once on stderr) one it can't read."""
+    found = pref(home, key)
     value = minutes(found.value) if found else None
     if found and value is None:
         unread(found, "no time (not measured yet)")
     return value
 
 
-def checks_measured(home: str | Path | None) -> str:
-    """The date in the `- checks take:` line's `(measured <date>)` note, as written; '' with none."""
-    found = pref(home, CHECKS_TAKE)
-    lines = _lines(home)
-    said = re.search(r"\(measured[ \t]+([^()]*?)[ \t]*\)", lines[found.line - 1]) if found else None
+def checks_measured(home: str | Path | None, key: str = CHECKS_TAKE) -> str:
+    """What the `- checks take:` (or key's) line's `(measured <…>)` or `(builder measured <…>)` note says, as written:
+    its date, and for a build's figures the model and the could-reach figure (D81); '' with none."""
+    said = re.search(r"\((?:builder[ \t]+)?measured[ \t]+([^()]*?)[ \t]*\)", written(home, key))
     return said.group(1) if said else ""
+
+
+def written(home: str | Path | None, key: str) -> str:
+    """A setting's line after its colon, as written: its notes and comments kept; '' with none."""
+    found = pref(home, key, empty=True)
+    return _lines(home)[found.line - 1].split(":", 1)[1] if found else ""
 
 
 HARD_RULES = "## Hard rules"
@@ -451,6 +466,9 @@ SETTINGS: dict[str, tuple[str, Callable[[str], bool]]] = {
     "models": ("builder=, review= and verifier=, each inherit, fable, opus, sonnet or haiku, and map= (setup's "
                "mapping workers: inherit, sonnet or haiku)", _models_read),
     "build tier": ("light or full", _one_of("light", "full")),
+    "builders at once": ("1, 2 or 3", lambda value: re.fullmatch(r"[1-3]", value) is not None),
+    "copy setup": ("a command run once in each builder's copy, such as npm ci", lambda value: bool(value.strip("` "))),
+    "copy gates": ("one at a time or together", _one_of("one at a time", "together")),
     "checking": ("one per batch or per task", _one_of(*CHECKING)),
     "open items": ("ask or fix now", _one_of("ask", "fix now")),
     "pushes": ("on, off or off until <YYYY-MM-DD>", _pushes_read),
@@ -461,6 +479,7 @@ SETTINGS: dict[str, tuple[str, Callable[[str], bool]]] = {
                   "converge= are still read and price nothing)", _estimates_read),
     "gate time limit": ("a time, such as 90, 15m or 2 hours", lambda value: limit_seconds(value) is not None),
     CHECKS_TAKE: ("a whole number of minutes from 1 to 1440, such as 25 min", lambda value: minutes(value) is not None),
+    TASKS_TAKE: ("a whole number of minutes from 1 to 1440, such as 25 min", lambda value: minutes(value) is not None),
     "guardrails": ("declined", _one_of("declined")),
     "memory budget": ("a size from 1 to 1024 KB, such as 25 KB", lambda value: memory_kb(value) is not None),
 }

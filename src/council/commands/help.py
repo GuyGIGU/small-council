@@ -5,7 +5,7 @@ import sys
 
 from council.commands import cli
 
-COUNCIL_VERSION = "2.1.0"   # .claude-plugin/plugin.json and the newest CHANGELOG release say the same
+COUNCIL_VERSION = "2.2.0"   # .claude-plugin/plugin.json and the newest CHANGELOG release say the same
 
 USAGE = """\
 council — the Small Council's helper (Python 3.8+ and git)
@@ -29,14 +29,17 @@ council — the Small Council's helper (Python 3.8+ and git)
                                          open a run for a mode, e.g. council-review (or review); prints its
                                          folder; a review's opens with its plan and brief.md, the reader and
                                          the runner; --code-root: the worktree the code is in, opened from
-                                         the main checkout
-  council run status [--all]             open runs, this tree's first (the last 20 with --all)
+                                         the main checkout; a run from before 2.0 left in progress here
+                                         is closed paused first, and said so
+  council run status [--all]             open runs, this tree's first (the last 20 with --all), and the
+                                         question each one waiting on the user saved
   council run close [--status complete|abandoned|paused]
                                          close the run (complete only once it came through Deliver);
                                          then its audit's FAIL lines and a reminder to show the user
                                          its closing card
   council run resume [--run <folder>]    carry on with an open run (a paused one too) in this session:
-                                         in progress again, this session recorded as its driver
+                                         in progress again, this session recorded as its driver; a run
+                                         waiting on the user prints its saved question, to ask again
   council run plan [check|show]          validate the run plan (Full size only once a decision of the
                                          user's is on record) · show its decisions in plain language
   council run events [show|check|repair] inspect, validate or mend (a torn last line) the run's event stream
@@ -98,7 +101,8 @@ council — the Small Council's helper (Python 3.8+ and git)
   council gate --all [--at grounding|verify] [--rerun]   the configured gates, one call per run at a time
                                          (a second: exit 2); one green on this same tree runs only with --rerun,
                                          and so does one with nothing changed under its Covers paths since
-  council gate … --seat <slug>           a seat's own run (a builder's), in the working tree it calls from
+  council gate … --seat <slug>           a seat's own run (a builder's): in its copy when it has one (D82),
+                                         its outputs under <run>/gates/<slug>/; else the working tree it calls from
   council gate … --timeout <time>        this call's time limit per gate (900, 15m). Without it: the
                                          largest of 3× the gate's green baseline, the config's
                                          "- gate time limit:" and 120 s; with neither, 9 min for a
@@ -122,7 +126,9 @@ council — the Small Council's helper (Python 3.8+ and git)
   council patch apply|revert <task> [--round <r>]
                                          put a saved round (the task's last unless --round) back on the code
                                          root's files, or take it off; refused, nothing changed, when it won't
-                                         go cleanly; no record changes
+                                         go cleanly; no record changes. A round saved in a seat's copy is joined
+                                         (a three-way merge against its base where git can), recorded, and the
+                                         copy dropped; a clash is refused, nothing changed
   council patch hold <task>              edits in no round → patches/T<n>-held.patch, off the files · apply <task> --held
   council context build task-<n>         a build task's orders from the run's files, printed (8,000 bytes at
                                          most): the task, its owner and slice, hard rules and memory, the
@@ -130,7 +136,10 @@ council — the Small Council's helper (Python 3.8+ and git)
                                          its files, and what was left out
   council tree                           the build's task tree: the request, the plan's tasks under the Serves
                                          quote each gives, with what they depend on, facts, proof, rounds,
-                                         Converge result and NEEDS:
+                                         Converge result and NEEDS:, then the tasks that may start together
+  council copy make|drop task-<n>        a build seat's own copy of the project (a worktree under the system's
+                                         temporary folder, kept by refs/council/copy/<run>/task-<n>), for builders
+                                         at once (D82) · copy: list
   council map status                     how far the map is behind HEAD, by area
   council map touch <dir>="<line>" …     the user's line for each top-level area, under today's
                                          ## Changes in the map; map-commit moves to HEAD once every

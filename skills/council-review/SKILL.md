@@ -1,6 +1,6 @@
 ---
 name: council-review
-description: Small Council code review by two agents at once — a reader that checks the change against its own record and traces its callers, and a runner that runs both ends of the change in a scratch clone — with every serious finding checked against the code before the owner sees it, in the owner's terms, and a fix hand-off. Use for a requested council review, a completed change or a PR ready for review. Propose its cost first; /council-review approves it within the configured size.
+description: Small Council code review by two agents at once — a reader that checks the change against its own record and traces its callers, and a runner that runs both ends of the change in a scratch clone — with every serious finding checked against the code before the owner sees it, in the owner's terms, and a fix hand-off. Use for a requested council review of a change, a completed change or a PR ready for review; the whole project's quality or health is council-health's. Propose its cost first; /council-review approves it within the configured size.
 ---
 
 # Council Review
@@ -49,8 +49,9 @@ redirect to a file and read that.
    `council state decision=` entry word for word. Write `none` where there is nothing.
 7. **The estimate**, said in plain terms: two agents review the change at once, one reading it
    against what it claims, one running the project's checks on the old and the new version; you
-   check every serious finding against the code before the owner sees it. Tokens: the plan's
-   `estimated-tokens` (500k; change it only with the reason in the plan). Time: the first findings
+   check every serious finding against the code before the owner sees it. Tokens: as `council run
+   open` said them, the Chair's own share on its own line (the plan's `estimated-tokens`; change it
+   only with the reason in the plan). Time: the first findings
    in about 8 minutes; the whole review in the config's `- checks take:` minutes plus about 8
    (no such line: about 20 minutes, and say the checks' time is not measured yet). Where the
    review will be saved.
@@ -176,12 +177,13 @@ ids in chat; what happens and what it costs, with a recommendation.
 1. `council state phase=learn`, then `council run close`. Tell the owner its warnings and each FAIL
    line, in plain words. Show the closing card once, as the close's reminder says.
 2. Delete `<run>/scratch`, the runner's clones.
-3. End with one question: *fix these with council-implement?* Default: every serious item this
-   change introduced or touched (origin unknown counts as the change's own); your decisions go in
-   it with your recommendation first. On a yes, hand it the review's path.
-4. After a quick setup (`setup: quick` in the config), one last line, once:
+3. After a quick setup (`setup: quick` in the config), one line, once, just before the Next line:
    `/council-init` does the full setup — the checks probed, the map. A yes to the fix runs it
    first, without offering it again.
+4. End with one `Next:` line (`${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`, The one
+   next step): *fix these with council-implement?* Default: every serious item this change
+   introduced or touched (origin unknown counts as the change's own); your decisions go in it with
+   your recommendation first. On a yes, hand it the review's path. Nothing to fix: *Next: nothing.*
 
 The owner can stop the run at any time: "give me what you have" is a partial delivery (status
 partial, what is missing listed); "stop for tonight" is `council run close --status paused`, and

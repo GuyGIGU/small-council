@@ -207,24 +207,28 @@ def gates(run: Run, say: Say) -> None:
     runs = []
     for at, event in enumerate(run.events):
         if event["type"] == "gate.finished" and event["t"]:
-            seconds = cells.optional_number(event_stream.details(event.get("detail")).get("seconds")) or 0
+            detail = event_stream.details(event.get("detail"))
+            seconds = cells.optional_number(detail.get("seconds")) or 0
             runs.append({"name": event.get("subject", "?"), "end": event["t"], "stage": run.phase_before(at),
-                         "start": event["t"] - timedelta(seconds=seconds)})
+                         "start": event["t"] - timedelta(seconds=seconds), "root": detail.get("copy", "")})
     if not runs:
         say(WARN, "Checks one at a time", "no check (gate) ran in this run")
         return
     runs.sort(key=lambda r: r["start"])
     overlaps = []
     for n, first in enumerate(runs):
-        for later in runs[n + 1:]:
-            if later["start"] < first["end"] - timedelta(seconds=2):
+        for later in runs[n + 1:]:      # one at a time per root: the code root, or a build seat's own copy (D82)
+            if later["root"] == first["root"] and later["start"] < first["end"] - timedelta(seconds=2):
                 overlaps.append("%s %s-%s ran while %s %s-%s was still running" % (
                     later["name"], clock(later["start"]), clock(later["end"]),
                     first["name"], clock(first["start"]), clock(first["end"])))
     if overlaps:
         say(FAIL, "Checks one at a time", "two copies of the checks ran at once: %s" % listed(overlaps, 2))
     else:
-        say(PASS, "Checks one at a time", "%d gate run(s), never two at once" % len(runs))
+        copies = len({gate_run["root"] for gate_run in runs} - {""})
+        say(PASS, "Checks one at a time", "%d gate run(s), never two at once%s" % (
+            len(runs), " in one root (the code root and %d builder's own cop%s)" % (copies, "y" if copies == 1 else
+                                                                                   "ies") if copies else ""))
     label = "Each check once per stage"
     if run.mode == "council-implement":
         say(PASS, label, "not counted: a build runs its checks again after every change")

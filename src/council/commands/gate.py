@@ -1,6 +1,7 @@
 """council gate <name> [-- '<command>'] | gate --all [--at grounding|verify] | gate <name> --invalid "<why>":
-run one check, or the project's configured set, and record each result in the run (gate_run). One call per run
-at a time (gate_lock); a build's gate result is its repair record (gate_repair)."""
+run one check, or the project's configured set, and record each result in the run (gate_run). One call per run and
+code root at a time (gate_lock); a gate with --seat for a build seat that has its own copy runs there (D82); a build's
+gate result is its repair record (gate_repair)."""
 from __future__ import annotations
 
 import os
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from council import clock
 from council.commands import cli, closed, gate_lock, gate_output, gate_repair, gate_run, resolve, shell
-from council.records import bytewise, config, gate_notes, gate_table, gates, paths, state_write, verdicts
+from council.records import bytewise, config, copies, gate_notes, gate_table, gates, paths, state_write, verdicts
 from council.records import home as where
 
 USAGE = "usage: council gate <name> [-- '<command>']   |   council gate --all [--at grounding|verify]"
@@ -72,8 +73,14 @@ def _gate(args: cli.Args, words: list[str], command: str) -> int:
         invalid(run.as_posix(), " ".join(words), args, bool(command) or timeout is not None, limit)
         return 0
     home = where.council_home()
-    call = gate_run.Call(run.as_posix(), home, _top(run, args.value("seat")), bool(command), timeout,
-                         args.value("proof"), False, args.value("seat") or "chair", args.value("rerun") == "1")
+    seat = args.value("seat")
+    held = copies.of(run, seat) if seat else None
+    if held and args.value("all") == "1":
+        raise cli.Refusal("gate --all runs the configured gates on the code root, the Chair's — %s's builder runs its "
+                          "gates by name in its copy: council gate <name> --seat %s" % (seat, seat))
+    call = gate_run.Call(run.as_posix(), home, held.path if held else _top(run, seat), bool(command), timeout,
+                         args.value("proof"), False, seat or "chair", args.value("rerun") == "1",
+                         held.seat if held else "")
     mode = resolve.field(run, "mode")
     if call.proof:
         _proof(args, mode, " ".join(words))
@@ -88,7 +95,8 @@ def _gate(args: cli.Args, words: list[str], command: str) -> int:
 
 
 def _top(run: Path, seat: str) -> str:
-    """Where the gate runs: the run's code root; for a seat's own run (--seat), the working tree it calls from."""
+    """Where the gate runs: the run's code root; for a seat's own run (--seat) with no copy on record (a seat with
+    one runs in its copy, D82), the working tree it calls from."""
     root = resolve.field(run, "code-root") or where.this_tree()
     if not seat:
         return root
@@ -130,14 +138,14 @@ def one(call: gate_run.Call, name: str, command: str, mode: str, wait: tuple[boo
         raise cli.Refusal(USAGE)
     trail = ""
     if mode == "council-implement":      # three failed repair attempts stop it until the user's go is on record
-        trail = gate_repair.trail(call.run, name)
+        trail = gate_repair.trail(call.run, name, call.copy)
         if trail.startswith("stop\t"):
             task = trail.split("\t")[1]
             raise cli.Refusal("gate %s is stopped: it failed three repair attempts for task %s (council repair show "
                               "%s). Change no more code for it; tell the user what failed and what is left, and ask "
                               "how to go on. Only on their go: council repair allow %s --user-said \"<their words>\" "
                               "— then it runs again" % (name, task, task, gate_run.qname(name)))
-    gate_lock.take(call.run, *wait)
+    gate_lock.take(call.run, *wait, copy=call.copy, together=not call.copy or copies.gates_together(call.home))
     if not command:
         command = _configured(call.home, name)
     for note in gate_notes.notes(command):
@@ -148,7 +156,7 @@ def one(call: gate_run.Call, name: str, command: str, mode: str, wait: tuple[boo
         cli.say("note: this gate command " + gate_notes.WINSWITCH)
     configured = any(row.name == name and row.command == command for row in gate_table.gates(call.home))
     result = gate_run.run_gate(call, name, command, configured)
-    gate_repair.record(call.run, name, result.code, trail, result.same)    # in a build, said last
+    gate_repair.record(call.run, name, result.code, trail, result.same, call.copy)    # in a build, said last
     return result.code
 
 

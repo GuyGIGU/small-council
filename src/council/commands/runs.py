@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from council.commands import cli
-from council.records import audit_file
+from council.records import audit_file, state
 from council.records import home as where
 from council.records import runs
 
@@ -36,6 +37,7 @@ def status(every: bool) -> int:
             run.folder.split("/")[-1], *(value or "-" for value in (run.mode, run.phase, run.status, run.updated)),
             "here" if here else "elsewhere: " + run.code_root)
         line += "".join(" · " + part for part in (run.actual, audit_file.said(run.folder)) if part)
+        line += _waiting(run)
         if here or every:
             cli.say(line)
             shown += 1
@@ -47,3 +49,11 @@ def status(every: bool) -> int:
     if len(others) > room:
         cli.say("… and %d more open in other working trees" % (len(others) - room))
     return 0
+
+
+def _waiting(run: runs.Listed) -> str:
+    """An open run's saved question to the owner, on its own line under the run's ('' for none or a closed run)."""
+    if run.status not in ("in-progress", "paused"):
+        return ""
+    asked = state.field(state.text(Path(where.native(run.folder))), "waiting")
+    return "\n  waits on the owner's answer to: " + asked if asked else ""

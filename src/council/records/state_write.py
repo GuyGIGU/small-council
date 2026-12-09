@@ -3,11 +3,12 @@ the user's decisions under the state lock, keeps next: and updated:, and records
 phase, status or wait makes. clear_waiting (wait_over) is a thin caller."""
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from typing import NamedTuple
 
 from council import clock
-from council.records import bytewise, cells, events, locks, paths, redact, stages
+from council.records import bytewise, cells, events, locks, paths, redact, run_files, stages
 from council.records.state import field, path, text
 
 COUNCIL_NEXT_AT_OPEN = stages.COUNCIL_NEXT_AT_OPEN    # frozen name (architecture section 6)
@@ -81,7 +82,7 @@ def _locked(run: Path, words: list, closing: bool, events_lost: bool, phase_note
         raise StateError(closed_refusal(run, "it takes only deliverable=, decision= (and ask save) now; open a new "
                                              "run for more work"))
     before = text(run)
-    if "waiting" not in keys and set(keys) & {"phase", "status", "decision"} and field(before, "waiting"):
+    if "waiting" not in keys and _ends_wait(words) and field(before, "waiting"):
         words.append("waiting=")                          # a stage or status change ends a wait, unless it names one
     try:
         lines = raw_lines(path(run))
@@ -106,6 +107,14 @@ def _locked(run: Path, words: list, closing: bool, events_lost: bool, phase_note
         except StateError as failure:                     # what a close let go was said before this
             raise StateError(*said, str(failure)) from None
     return Changed(new[0], new[1], waited, waiting, said)
+
+
+def _ends_wait(words: list) -> bool:
+    """A stage change, a decision, or a close for good: each answers or ends the owner's question. A pause or a resume
+    (status paused or in-progress) does not, so the question waits for the session that carries the run on."""
+    return any(word.split("=", 1)[0] in ("phase", "decision")
+               or (word.startswith("status=") and word[7:].split(" ")[0] not in ("paused", "in-progress"))
+               for word in words)
 
 
 def _rewrite(lines: list, words: list, old_phase: str) -> None:
@@ -155,13 +164,16 @@ def _event(run: Path, what: str, value: str, detail: str, closing: bool = False)
 
 
 def clear_waiting(run: Path) -> bool:
-    """wait_over: the run moves on, so its wait is cleared silently; False when there was none or it failed."""
+    """wait_over: the run moves on, so its wait is cleared silently, and the turn-end hook's stretch mark with it (a
+    later wait is a new one); False when there was none or it failed."""
     if not field(text(run), "waiting") or closed(run):
         return False
     try:
         change(run, ["waiting="])
     except StateError:
         return False
+    with contextlib.suppress(OSError):         # the run moved past the wait: the next one is a new stretch
+        (Path(run) / run_files.WAIT_MARK).unlink()
     return True
 
 

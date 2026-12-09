@@ -10,7 +10,7 @@ what was asked, on the code as it is. One fixed seat, the **designer**
 (`small-council:council-worker`), reads the book and the code under the request; a second,
 independent designer joins only for a decision that is hard to undo. No expert seat is dispatched:
 a watch list is reading the designer is handed for a protected subject. This page is the whole
-method: it invokes no other skill and reads no stage doctrine. You write no code, ever.
+method: it invokes no other skill. You write no code, ever.
 
 **Calling the helper.** Always a plain `council <command>` (if `command -v council` fails,
 `bash "${CLAUDE_PLUGIN_ROOT}/bin/council" <command>` in full), never piped into head, tail or grep:
@@ -36,9 +36,8 @@ and plan from its answer.
    CSV with one row per order downloads." Add what is out of scope. These lines become the plan's
    Done when and the tests council-implement's runner proves.
 5. **At most one question**, and only when the lines cannot be written without it, with your
-   recommended answer first: *"Should the export include cancelled orders? I'd leave them out, as
-   the report does."* The owner's answer goes under ask.md's `## Later, in your words` as
-   `- <date>: "<their words>"`.
+   recommended answer first: *"Should the export include cancelled orders? I'd leave them out."* The
+   owner's answer goes under ask.md's `## Later, in your words` as `- <date>: "<their words>"`.
 
 ## 2. Prepare
 
@@ -56,7 +55,7 @@ and plan from its answer.
 4. **The estimate, in plain terms:** one agent reads the project's book and the code under the
    request and says where the work fits, what is broken under it and where there is a real choice
    (two, working apart, when a choice is hard to undo); you check what it says against the code
-   before the owner sees it. Tokens: the plan's `estimated-tokens`. Time: about 10 minutes.
+   before the owner sees it. Tokens and time: what `council run open` said (else about 10 minutes).
 5. **Approval.** `/council-plan`, or the owner's word to go ahead, approves it while the config's
    `approve without asking` reaches squad and the estimate is within any token ceiling they gave.
    Otherwise show the lines and the estimate and ask, with `council state waiting="<the question>"`;
@@ -137,7 +136,7 @@ run: <run folder name>
 | **Serves** | "<the request's words, quoted exactly>" |
 | **Owner** | <module> — <the map's job it extends> (or New way: <why>, or Probe: <the question>) |
 | **Rests on** | <fact> (<STATE>[, outside]); … (or —) |
-| **Touches** | <files or areas> |
+| **Touches** | <each file by its path, or a folder the task owns whole> |
 | **Constraints** | "<the rule, quoted>" — <config hard rule, decision id, or the owner's word>; or — |
 | **Done when** | <a behaviour line, word for word, or what proves this task's part of one> |
 
@@ -155,7 +154,9 @@ run: <run folder name>
    Owner and Rests on follow `${CLAUDE_PLUGIN_ROOT}/references/run/run-plan.md`, Plan tasks: an
    `ASSUMED` or `INFERRED` fact outside the repo gets a probe or research task before it; a
    `New way:` goes to the owner as a decision. Constraints quote every hard rule and recorded
-   decision that binds the task, word for word.
+   decision that binds the task, word for word. Tasks that share no file in Touches and neither
+   depends on the other are built at the same time (D82): split the work so they share none where
+   you can, name each file exactly, and say on the **Design** line which tasks can run together.
 2. `council state deliverable=<path>`, then `council run plan check`: it judges the tasks too; fix
    what it names.
 3. **In chat**, in the owner's terms, no code: the behaviour lines; the tasks, one line each; your
@@ -170,7 +171,8 @@ run: <run folder name>
    `## Noticed` line, `council book note`.
 2. `council state phase=learn`, then `council run close`; tell the owner its warnings in plain
    words. Delete `<run>/scratch`.
-3. End with one question: *build it with council-implement?*
+3. End with *Next: build it with council-implement?* (`references/run/build-receipt.md`, The one
+   next step).
 
 The owner can stop at any time: "give me what you have" is a partial plan (status partial, what is
 missing listed); "stop for tonight" is `council run close --status paused`.

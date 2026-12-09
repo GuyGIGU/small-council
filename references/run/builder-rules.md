@@ -17,7 +17,9 @@ line here sends it there.
 3. **Plan the change:** the files, the smallest diff, and the one way your Owner names.
 4. **Build it.** Match the code around you. Build what the task says and nothing more: no "while
    we're here". *The function least likely to cause a problem is the one that doesn't exist.*
-5. **The gates for what you touched:** `council gate <name>`, judged by its exit code.
+5. **The gates for what you touched:** `council gate <name>`, judged by its exit code. When your
+   orders give you your own copy of the project, every gate takes `--seat task-<n>` (`before-<n>`
+   and `after-<n>` too), so it runs in that copy.
    - Your change broke it: fix it before you go on.
    - A mandatory gate red that was green before the first change: stop until you know why.
    - Red before the first change, and the owner said build anyway: check only that you added no
@@ -77,8 +79,8 @@ Redesign: <what the design changes, and why the patches failed>      (a third fi
 
 - `Cause:` is `none` only on a task's first build; every later round is a fix and names its cause.
 - `council patch save` refuses a missing or misordered head, a fix with no cause or one that is
-  not `OBSERVED` or `REPRODUCED`, a removed test, assertion or document rule the Removed line does
-  not name, and a third fix round in the same files without `Redesign:` and the owner's go. A file
+  not `OBSERVED` or `REPRODUCED`, a removed test, assertion or rule (CLAUDE.md, AGENTS.md, the
+  book) the Removed line does not name, and a third fix round in the same files without `Redesign:` and the owner's go. A file
   outside your slice and a line that looks like a workaround are questions for the check at the
   end, never refusals: some are right.
 - In the prose, after a blank line below the head: a `Noticed:` line for each true thing you found
@@ -102,8 +104,9 @@ value). Before a `NEEDS:` reply with unsaved edits, run `council patch hold <n>`
 
 ## Standing rules
 
-1. **Work in the code root only.** Change files there and nowhere else: not another checkout, and
-   nothing under the council home but your report.
+1. **Work in the code root only:** the copy your orders name, or the code root when they name none.
+   Change files there and nowhere else: not another checkout, and nothing under the council home but
+   your report.
 2. **No commit, branch or stash,** and no reset or checkout that moves the tree. The Chair commits.
 3. **Extend the one way.** The map's One way per job row your Owner names: extend it, never add a
    second beside it.

@@ -17,6 +17,7 @@ go on the book's stack page, not here.>
 - models: builder=inherit, review=inherit, verifier=inherit, map=inherit
 - build tier: light
 - checking: one per batch
+- builders at once: 3
 - pushes: on
 - sharing: team
 <!-- Add `- notifications: off` here to suppress `council status --line` and council phone alerts.
@@ -33,6 +34,18 @@ go on the book's stack page, not here.>
      build start one and refuses a second without your go. Per task: no such limit. Every build is
      checked once, by a reader and a runner on the whole change, whatever this line says. Missing
      means one per batch.
+     "builders at once": 1 | 2 | 3 — how many of a build's tasks may be built at the same time. Tasks
+     that share no file and do not depend on each other go out together, each builder in its own
+     copy of the project, joined back one by one (references/run/parallel-build.md). A fresh copy
+     holds no installed dependencies or build output, so its first check may rebuild them. 1 builds
+     one task at a time in the project itself, as before. Missing means 3.
+     "copy setup": <command> — run once in each builder's copy right after it is made, such as
+     `npm ci` or `uv sync`, so its checks find what they need; its output is kept in the run, and a
+     failure refuses the copy. The ignored files the checks need (an .env) are brought in from
+     the project's .worktreeinclude, one glob per line, else .env and .env.*. Missing means none.
+     "copy gates": one at a time | together — whether checks in two builders' copies may run at
+     the same time. One at a time (missing) keeps test suites from sharing a port, a database or a
+     cache: a check waits for the one running. Together suits checks that share nothing.
      "open items": ask | fix now — an older config's line, still read, and it changes nothing: a
      build fixes the problems its check at the end confirms in the change in one round, without
      asking, and never starts a second (references/run/build-receipt.md, Open items). What is still
@@ -53,16 +66,26 @@ go on the book's stack page, not here.>
      "sharing": team | just me — team commits .council/ with the project; just me keeps it on this
      machine (git's own exclude list ignores it, and CLAUDE.md gets no note), so teammates never meet
      the council. `council sharing just-me` / `council sharing team` switches it; missing means team.
-     "estimates": `- estimates: builder=450k` — the tokens one builder costs in this project, yours
-     to set by hand. A build's quote is that figure per task, plus 500k for the two agents that check
-     the whole change. Without it each builder is quoted at 500k: a default until this project's own
-     builds are measured (the Cost line of a build's report shows what they took). verifier= prices
+     "estimates": `- estimates: builder=450k` — the tokens one builder costs in this project. A
+     build's close writes builder= itself (D81): the middle figure of the project's last 20 measured
+     tasks on the builders' model (kept in .council/build-pace.tsv), noted `(builder measured <date>
+     on <model>, could reach <the 80th percentile>)`, keeping the line's other roles and your own
+     notes; you may still set it by hand. A build's quote is that figure per task, plus 500k for
+     the two agents that check the whole change, plus the Chair's own share. Without it, or when the builders now run on
+     another model than the note's, each builder is quoted at 500k:
+     a default until this project's own builds are measured. verifier= prices
      a post-game's checker (else `- estimate per worker:`, else 80k). review=, plan= and converge=
-     are still read without complaint and price nothing: a review, a plan and a health pass have
-     fixed figures, and a build has no converge verifier.
+     are still read without complaint and price nothing: a review, a plan, a research run, a health
+     pass and a post-game are quoted from this project's own runs of that kind, kept in the same
+     file, the Chair's share on its own line (D84), and a build has no converge verifier.
      "checks take": `- checks take: <n> min (measured <YYYY-MM-DD>)` — how long the project's checks
      took a review's runner; `council gates timed <n>` writes it, and a review's estimate uses it.
-     Missing means not measured yet. -->
+     Missing means not measured yet.
+     "tasks take": `- tasks take: <n> min (measured <YYYY-MM-DD> on <model>, could reach <n>)` — how
+     long one build task takes in this project, its builder's start to its finish (its own checks
+     inside), the middle figure of the same pooled tasks; a build's close writes it (D81), and a
+     build's quote and `council status` use it. Missing, or measured on another model, means 25
+     minutes, a default until measured. -->
 
 ## Gates
 | Gate | Command | Run at | Mandatory | Checked | Probe | Needs | Side effects |

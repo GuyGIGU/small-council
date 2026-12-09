@@ -24,11 +24,11 @@ from pathlib import Path
 from typing import Any, Dict
 
 from council.clock import local_moment, utc_moment as utc_time
-from council.records import config, memory, paths
+from council.records import config, paths
 from council.records import events as event_stream
 from council.records.cells import clean
 from council.records.gates import kind as gate_kind    # one rule for every view: a proof fails first, a probe dry-runs
-from council.views import snapshot
+from council.views import snapshot, status_pace
 from council.views.status_card import notification_line, text, widget
 from council.views.status_closing import closing_of
 from council.views.status_names import check_name, seat_name
@@ -241,10 +241,11 @@ def interpret(snap: Snap, now: datetime | None = None, quiet_minutes: int = QUIE
             "stopped": {t: r for t, r in snap["repairs"].items() if r["next"] == "stop"},
             "mending": {t: r for t, r in snap["repairs"].items() if r["next"] in MENDING}}
     usage, over = used(snap, run_path, home, open_run)
-    attention = flow_attention(flow, now) + over + notes_of(snap, run_path, status, open_run)
+    attention = flow_attention(flow, now) + over + notes_of(snap, run_path, status)
     attention.sort(key=lambda a: -a["severity"])
     progress = progress_of(snap, checks)
     progress["next"] = run.get("next") if open_run else ""
+    progress["build"] = status_pace.left(snap, home if home is not None else run_path.parent.parent, open_run, phase)
     items, source = recent_of(snap, now, recent)
     opened, state = local_moment(run.get("opened")), state_of(snap, flow, phase, progress["working"])
     return {
@@ -310,16 +311,13 @@ def flow_attention(flow: dict[str, Any], now: datetime) -> list[dict[str, Any]]:
     return attention
 
 
-def notes_of(snap: Snap, run_path: Path, status: str, open_run: bool) -> list[dict[str, Any]]:
-    """Drafted lessons waiting, a memory file grown too large, a status file that can't be read, and an event stream
-    that refuses the run's next state change."""
+def notes_of(snap: Snap, run_path: Path, status: str) -> list[dict[str, Any]]:
+    """Drafted lessons waiting, a status file that can't be read, and an event stream that refuses the run's next
+    state change. A memory file grown too large is said once, at run open, and by council doctor: never here."""
     attention = []
     if snap["memory"].get("proposed"):
         attention.append({"kind": "memory", "severity": 1, "text": "{} for your yes or no.".format(
             plural(snap["memory"]["proposed"], "drafted lesson waits", "drafted lessons wait"))})
-    large = memory.size_note(run_path.parent.parent.as_posix()) if open_run and run_path.parent.name == "runs" else ""
-    if large:
-        attention.append({"kind": "memory-size", "severity": 1, "text": clean(large) + "."})
     if not status:
         attention.append({"kind": "data", "severity": 2, "text": "The run's status file is missing or can't be read."})
     code, why = event_stream.ready(run_path) if status in ("in-progress", "paused") else (0, "")

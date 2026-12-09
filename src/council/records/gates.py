@@ -20,9 +20,10 @@ def slug(name: str) -> str:
     return re.sub(rb"[^A-Za-z0-9._-]", b"_", name.encode("utf-8")).decode("ascii")
 
 
-def files(run: Path, stem: str, baseline: bool = False) -> tuple[Path, Path]:
-    """(verdict .json, output .txt) of a gate's saved run, or of its baseline run before the build."""
-    folder = Path(run) / FOLDER / "baseline" if baseline else Path(run) / FOLDER
+def files(run: Path, stem: str, baseline: bool = False, under: str = "") -> tuple[Path, Path]:
+    """(verdict .json, output .txt) of a gate's saved run, or of its baseline run before the build; under names a
+    build seat whose gates ran in its own copy (D82): gates/<seat>/, so two builders' gates never write one file."""
+    folder = Path(run) / FOLDER / ("baseline" if baseline else under) if baseline or under else Path(run) / FOLDER
     return folder / (stem + ".json"), folder / (stem + ".txt")
 
 

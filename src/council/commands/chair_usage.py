@@ -32,6 +32,7 @@ from council.clock import iso_moment
 from council.commands.audit import Span, find_transcript, spans, transcript_lines
 from council.commands.audit_checks import Run
 from council.records import paths
+from council.records.models import INHERIT, ORDER
 
 SIZES = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
@@ -57,6 +58,24 @@ def calls_of(path: Path) -> list[tuple[datetime, int]]:
             calls.append((when, size))
     calls.sort(key=lambda c: c[0])
     return calls
+
+
+def session_model(session: str) -> str:
+    """The model the session's latest main-thread call ran on, by its family (fable, opus, sonnet, haiku) as the
+    `- models:` line names one, else its own id; inherit when the session has no transcript or no such call (D84)."""
+    found, said = find_transcript(session), ""
+    try:
+        for line in transcript_lines(found) if found is not None else []:
+            message = line.get("message") if isinstance(line.get("message"), dict) else {}
+            model = message.get("model")
+            if line.get("type") == "assistant" and isinstance(model, str) and model != "<synthetic>":
+                said = model.lower()
+    except OSError:
+        said = ""
+    family = [name for name in ORDER if name in said]
+    if family:
+        return family[0]
+    return said if re.fullmatch(r"[a-z][a-z0-9._-]*", said) else INHERIT
 
 
 def growth(calls: list[tuple[datetime, int]], opened: list[Span]) -> tuple[int, int]:

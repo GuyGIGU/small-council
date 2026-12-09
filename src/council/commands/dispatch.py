@@ -33,6 +33,7 @@ COMMANDS = {  # each module's main takes (args, the words after the command's ow
     "map": "map_status",
     "book": "book",
     "restore": "restore",
+    "copy": "builder_copy",
     "fingerprint": "fingerprint",
     "ask": "ask",
     "memory": "memory",

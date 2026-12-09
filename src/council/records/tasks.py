@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import NamedTuple
 
+from council.records import home as where
+from council.records import state
 from council.records.report_head import STATES
 
 SEQUENCE = "## Task Sequence"
@@ -14,6 +17,7 @@ HEADING = re.compile(r"###\s+([0-9]+)[.)]?\s*(.*)")
 NEXT, NEXT_HEADING = re.compile(r"###\s+Next tasks\b.*"), re.compile(r"####\s+([0-9]+)[.)]?\s*(.*)")
 ROW = re.compile(r"\|\s*\**([^|*]+?)\**\s*\|(.*)\|\s*$")
 NAMED = re.compile(r"(?:[Tt](?:ask-?)?)?([0-9]+)")
+TASKS = "tasks.md"         # <run>/tasks.md: a review's selected findings, written as tasks by the Chair
 
 
 class Task(NamedTuple):
@@ -90,3 +94,18 @@ def kind(owner: str | None) -> str:
         if words.startswith(word + ":"):
             return word
     return "new" if words.startswith("new way:") else "way"
+
+
+def source(run: str | Path) -> tuple[str, Path | None]:
+    """Where a build's tasks come from — the one answer every reader on the build path takes (council patch, context
+    build, tree, the build seat, the receipt and the status's pace): the run's own tasks.md when it is there (the
+    Chair writes a review's selected findings there as tasks; input= stays the review's path), else the file the run
+    records as input= (a plan's Task Sequence, a post-game's Next tasks). Its name as shown (input= as written) and
+    where it is: an absolute path as written, else the project's; ('', None) when the run records neither."""
+    own = Path(run) / TASKS
+    if own.is_file():
+        return own.as_posix(), own
+    named = state.header(state.text(Path(run))).get("input", "")
+    if not named:
+        return "", None
+    return named, Path(where.native(named)) if where.absolute(named) else Path(run).parent.parent.parent / named

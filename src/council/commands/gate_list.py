@@ -8,11 +8,11 @@ import re
 
 from council import clock
 from council.commands import cli
-from council.records import config, gate_notes, gate_table, paths
+from council.records import config, gate_notes, gate_table
 from council.records import home as where
 
-TIMED = ("usage: council gates timed <minutes> — the minutes the project's checks took, a whole number from 1 "
-         "to %d" % config.MAX_MINUTES)
+TIMED = ("usage: council gates timed <minutes> — the minutes the project's checks took, from 1 to %d (a part "
+         "minute, like 9.4, is rounded up)" % config.MAX_MINUTES)
 
 
 def main(args: cli.Args, words: list[str]) -> int:
@@ -41,17 +41,17 @@ def main(args: cli.Args, words: list[str]) -> int:
 def timed(words: list[str]) -> int:
     """council gates timed <minutes>: the config's `- checks take:` line, replaced where it is, else after
     `- gate time limit:`, else at the end of the Run preferences list."""
-    if len(words) != 1 or not re.fullmatch(r"[0-9]{1,12}", words[0]) or config.minutes(words[0]) is None:
+    taken = config.minutes(words[0]) if len(words) == 1 and re.fullmatch(r"[0-9.]{1,22}", words[0]) else None
+    if taken is None:
         raise cli.Refusal(TIMED + (" (got: %s)" % " ".join(words) if words else ""))
     home = where.council_home()
     settings = config.path(home)
     if not settings.is_file():
         raise cli.Refusal("no %s at %s — %s" % (config.NAME, home, where.NO_SETUP))
-    taken, date = int(words[0]), clock.now_date()
+    date = clock.now_date()
     try:
-        data = config.with_pref(settings.read_bytes(), config.CHECKS_TAKE, "%d min (measured %s)" % (taken, date),
-                                after="gate time limit", at_end=True)
-        paths.atomic_write(settings, data, ".config-", keep_mode=True)
+        config.put(home, config.CHECKS_TAKE, "%d min (measured %s)" % (taken, date), after="gate time limit",
+                   at_end=True)
     except OSError:
         raise cli.Refusal("couldn't write %s/%s" % (home, config.NAME)) from None
     cli.say(took(taken, date))

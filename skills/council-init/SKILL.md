@@ -182,26 +182,32 @@ Then:
 
 1. **The CLAUDE.md pointer** — in `AGENTS.md` instead if that's the repo's convention; create
    `CLAUDE.md` if neither exists. Idempotent: replace an existing marked block in place, including a
-   legacy `<!-- ultra-council:begin -->` block, rather than appending a second one.
+   legacy `<!-- ultra-council:begin -->` block, rather than appending a second one. Fill the
+   decisions log's path as `council book` prints it.
    ```
    <!-- small-council:begin -->
    ## Small Council
    This repo uses the Small Council (council home: `.council/`). Main session: check `.council/map.md`
    when orienting in unfamiliar code; for substantial work, suggest a council mode and get a go-ahead
-   before any multi-agent run; `council run status` shows open runs. Subagents and council workers:
-   ignore this section.
+   before any multi-agent run; `council run status` shows open runs. When the owner rules on the
+   design, the stack or how something must work, in a council run or not, add it at once to the
+   decisions log, `<its path>`, as a new entry in their words with the date. Subagents and council
+   workers: ignore this section.
    <!-- small-council:end -->
    ```
 
    **Just me** (refreshes too): no note; run `council sharing just-me` and relay what it says is left.
 2. **Offer permission rules** — written only on a yes — in `.claude/settings.local.json`, so the
    bookkeeping doesn't prompt at every step. `council doctor permissions` prints the block to paste:
-   `Edit(.council/**)` and one rule for each bookkeeping command (`Bash(council run:*)` and so on).
+   `Edit(.council/**)`, one rule for each bookkeeping command (`Bash(council run:*)` and so on), and
+   this machine's two folders by absolute path, also under `additionalDirectories`: the council
+   home, as `council home rule` prints it, and the builders' copies folder (`<tmp>/council-copies`),
+   so a builder's report and its copy's code never stop on a prompt.
 
-   Edit rules cover Write too. Add the council home's real path as well, exactly as `council home
-   rule` prints it — the home belongs to the **main** checkout, so the relative rule misses it from a
-   linked worktree or a subdirectory. On Windows that is `Edit(//c/Users/…/.council/**)`: Claude
-   Code matches the drive lower-case with no colon, so `//C:/Users/…` never matches.
+   Edit rules cover Write too. The home belongs to the **main** checkout, so the relative rule misses
+   it from a linked worktree or a subdirectory. On Windows the rule is `Edit(//c/Users/…/.council/**)`:
+   Claude Code matches the drive lower-case with no colon, so `//C:/Users/…` never matches. `council
+   doctor` names any of these a project lacks.
 
    **These rules match the command text.** They cover `council run status` typed plainly and nothing
    else: a call through a shell variable, an alias or `bash <path>/bin/council` matches none of them

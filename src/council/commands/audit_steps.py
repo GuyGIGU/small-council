@@ -12,6 +12,7 @@ from council.clock import iso_moment
 from council.commands.agent_gate import KINDS
 from council.commands.audit_calls import Call
 from council.commands.audit_checks import MAX_FILE, Run, Say, clock
+from council.commands.nudges import CARD_BELOW
 from council.records import seats as seat_files
 from council.records.audit_file import FAIL, PASS, WARN
 
@@ -19,6 +20,7 @@ Entry = Tuple[Optional[datetime], str, Any]
 ToolCall = Tuple[int, Optional[datetime], Dict[str, Any], List[Call], str]   # position, time, block, calls, output
 AGENTS = ("Agent", "Task", "Workflow")
 SIZED = re.compile(r"(?:^|\s)size=")
+FILLED = "state: size recorded from the run plan at the owner's go: "   # council state's line (commands/state.py)
 DELIVER = re.compile(r"(?:^|\s)phase=deliver\b")
 STOPS = ("No new agents until the user says go", "agent runs of its cap", "over its cap of", "over its ceiling of")
 
@@ -54,9 +56,10 @@ def relayed(part: list[Entry], position: int, output: str) -> bool:
 
 
 def shows_status(part: list[Entry], call: ToolCall, found: list[Call]) -> bool:
-    """A council status (not --line or --json) among found, relayed to the user after this call."""
-    return any(i["sub"] == "status" and not {"--line", "--json"} & set(i["flags"]) for i in found) \
-        and relayed(part, call[0], call[4])
+    """A council status (not --line or --json) among found, relayed to the user after this call; or the card a run's
+    first dispatch prints (council seat … running, nudges.CARD_BELOW above it), relayed the same way."""
+    return (any(i["sub"] == "status" and not {"--line", "--json"} & set(i["flags"]) for i in found)
+            or any(i["sub"] == "seat" for i in found) and CARD_BELOW in call[4]) and relayed(part, call[0], call[4])
 
 
 def council_agent(block: dict[str, Any]) -> bool:
@@ -96,8 +99,9 @@ def made_elsewhere(run: Run, part: list[Entry], sessions: set[str]) -> tuple[dat
 
 
 def size_first(run: Run, part: list[Entry], calls: list[ToolCall], sessions: set[str], say: Say) -> None:
-    """The run's size and cost on record (council state size=…) before its first agent went out: the user approves a
-    size and a cost before anything is dispatched (each mode's page, its estimate step)."""
+    """The run's size and cost on record (council state size=…, or the owner's go, council state decision=…, which
+    fills an empty size from the run plan and says so) before its first agent went out: the user approves a size and
+    a cost before anything is dispatched (each mode's page, its estimate step)."""
     label = "Size and cost before the first dispatch"
     first_at, elsewhere = made_elsewhere(run, part, sessions)
     if elsewhere:
@@ -105,8 +109,8 @@ def size_first(run: Run, part: list[Entry], calls: list[ToolCall], sessions: set
             % (clock(first_at), elsewhere))
         return
     sent = dispatches(calls, run)
-    sized = [n for n, t, block, found, _ in calls
-             if any(i["sub"] == "state" and SIZED.search(i["text"]) for i in found)]
+    sized = [n for n, t, block, found, output in calls
+             if any(i["sub"] == "state" and (SIZED.search(i["text"]) or FILLED in output) for i in found)]
     if not sent:
         say(PASS, label, "no agent was dispatched")
     elif sized and sized[0] < sent[0]:
@@ -121,7 +125,8 @@ def size_first(run: Run, part: list[Entry], calls: list[ToolCall], sessions: set
             "the state holds size: %s" % (clock(part[sent[0]][0]), run.field("size")[:80]))
     else:
         say(FAIL, label, "the first agent went out at %s and the run's size and cost were never recorded: council "
-            "state size=\"<size — seats, est. ~<n> tokens>\" before the first dispatch" % clock(part[sent[0]][0]))
+            "state size=\"<size — seats, est. ~<n> tokens>\", or the owner's go (council state decision=…, which "
+            "records the plan's), before the first dispatch" % clock(part[sent[0]][0]))
 
 
 def first_card(run: Run, part: list[Entry], calls: list[ToolCall], sessions: set[str], say: Say) -> None:
@@ -148,8 +153,8 @@ def first_card(run: Run, part: list[Entry], calls: list[ToolCall], sessions: set
         say(PASS, label, "shown after the first agent went out at %s" % clock(part[sent[0]][0]))
     else:
         say(FAIL, label, "not shown: the first agent went out at %s, and no show_widget call or relayed "
-            "council status followed%s" % (clock(part[sent[0]][0]), " before its result was recorded at %s"
-                                           % clock(part[end][0]) if done else ""))
+            "council status (or the card council seat printed) followed%s"
+            % (clock(part[sent[0]][0]), " before its result was recorded at %s" % clock(part[end][0]) if done else ""))
 
 
 def close_call(run: Run, part: list[Entry], calls: list[ToolCall]) -> tuple[int, int, str] | None:
@@ -223,17 +228,20 @@ def rulings_once(run: Run, part: list[Entry], calls: list[ToolCall], say: Say) -
 
 def cap_goes(part: list[Entry], calls: list[ToolCall], say: Say) -> None:
     """Each go past the cap (council cap allow --user-said) after a message from the user that followed the stop: the
-    agent gate's refusal, or the helper's note that the run reached its cap, before it. The words are the Chair's to
+    agent gate's refusal, or the helper's note that the run reached its cap, before it; the owner's answer to a
+    question card (an AskUserQuestion's result) is their message too. The words are the Chair's to
     file, so a go with no message of the user's between is on the Chair's record only (D7: never inferred)."""
     label = "The user's go past the cap"
     goes = [(n, t) for n, t, _, found, _ in calls if any(i["sub"] == "cap allow" for i in found)]
     if not goes:
         return
+    asked = {block.get("id") for _, kind, block in part if kind == "use" and block.get("name") == "AskUserQuestion"}
     bare = []
     for n, t in goes:
         stop = max((k for k, (_, kind, block) in enumerate(part[:n]) if kind == "result"
                     and any(s in block_text(block.get("content")) for s in STOPS)), default=-1)
-        if not any(kind == "prompt" for _, kind, _ in part[stop + 1:n]):
+        if not any(kind == "prompt" or kind == "result" and block.get("tool_use_id") in asked
+                   for _, kind, block in part[stop + 1:n]):
             bare.append(clock(t))
     if bare:
         say(WARN, label, "%d of %d go(es) recorded with no message from the user after the stop (%s): the go is on "

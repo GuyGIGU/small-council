@@ -27,7 +27,9 @@ append-only record of CLI-observable actions.
 `builder-rules.md` is the builder's one page (D56): the steps, the proof, the report head, the stops
 and the standing rules, which a task's orders link; the one line its builder returns is the builder
 contract's (`agents/council-builder.md`). `builder-report.md` (the round's checks against its saved
-diff) stays as reading. `build-receipt.md` gives what follows a build's report, read at Deliver.
+diff) stays as reading. `build-receipt.md` gives a build report's rules and what follows the
+report, read at Deliver. `parallel-build.md` is how a build runs a wave of tasks at once, each
+builder in its own copy of the project (D82).
 `book.md` defines the project's book; `sharing.md` defines the team-or-just-me choice;
 `models.md` defines the model per role. `resume.md` says how a run carries on after a compaction, a
 new session or `/clear`, and what happens to a run from before 2.0. `quick-setup.md` is what a first
