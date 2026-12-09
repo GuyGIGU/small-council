@@ -33,6 +33,14 @@ def span(minutes: float) -> str:
     return "{} days".format(hours // 24)
 
 
+def duration(minutes: int) -> str:
+    """A time to come, as an estimate says it: minutes up to 90, past that hours to the half hour."""
+    if minutes <= 90:
+        return "{} min".format(max(0, minutes))
+    halves = int(minutes / 30.0 + 0.5)
+    return "{}{} hours".format(halves // 2, ".5" if halves % 2 else "")
+
+
 def tokens_text(value: int | None) -> str:
     """A display form of an exact token count; the stored value is never rounded."""
     if value is None:

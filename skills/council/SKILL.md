@@ -38,7 +38,7 @@ no run of its own.
    plan's `estimated-tokens`, about 10 minutes; Small: by you, no agent) and the build
    (council-implement, section 1, step 6: one builder per task, with one task per behaviour line as
    the guess until the design is in, plus 500k for the pair, or 250k for the runner alone in Small,
-   and the checks' minutes). The branch is asked once, before the build (section 3).
+   the minutes, and each agent's model). The branch is asked once, before the build (section 3).
 4. **Approval, once** (D9 as it stands). `/council`, or the owner's word to go ahead, approves the
    whole loop while the config's `approve without asking` reaches squad and the estimate is within
    any token ceiling they gave. Otherwise ask, with `council state waiting="<the question>"`; on
@@ -65,9 +65,10 @@ approval are this page's, given at step 1), and in Small its section 3 (no desig
 Follow council-implement, sections 1 to 4, on the plan just written. These differ:
 
 - **One question, always, before the build run opens**, even within what step 1 approved and with
-  no forks: the behaviour lines to be built, as restated, one per line; the branch; the estimate
-  (council-implement, section 1, step 6, now exact: the plan's tasks). *"Build these, on
-  <branch>? About <n> tokens, <m> minutes."* One question, one turn; it is that step's branch
+  no forks: the behaviour lines to be built, as restated, one per line; each part of the request
+  no task covers (council-implement, section 1, step 5); the branch; the estimate (its step 6, now
+  exact: the plan's tasks, its model advice too). *"Build these, on <branch>? About <n> tokens
+  and <time>, the builders on <model>."* One question, one turn; it is that step's branch
   question, never a second one. Never the default branch without a yes.
 - Section 1, step 4: `council run open council-implement`, then
   `council state input=<the plan's path> ask=<its "Your request" file>`; `<run>/ask.md` has
@@ -75,23 +76,23 @@ Follow council-implement, sections 1 to 4, on the plan just written. These diffe
   `(no new words)`, unless the owner added some.
 - Section 1, steps 6 and 7: the answer to that question is the build's approval; once the run is
   open, `council state decision="<their words>"`.
-- Everything else as written: the restore point and the checks before the first change, one
-  fresh builder per task with the checks after each, and the stops, the bug-first rule among them.
+- Everything else as written: the restore point, the checks, one fresh builder per task, and the
+  stops, the bug-first rule among them.
 
 ## 4. Prove — the reader and the runner
 
 Follow council-implement, section 5: the reader and the runner on the whole change since the
 restore point, against the behaviour lines and the book, neither reading the builders' reports;
 your own check of each item the owner would act on; one fix round. Small: the runner alone, and in
-the reader's place you read the diff since the restore point against the behaviour lines and the
-book.
+the reader's place you read the diff since the restore point against the behaviour lines, the
+parts and the book.
 
 ## 5. Report, then the book
 
 Follow council-implement, sections 6 and 7: the report in its shape (Works now, Does not work, Your
-decisions, Not proved, Noted for later, Cost, Undo), then into the book, the close and the
-post-game question. One difference: the Cost line is the whole loop's, the plan run's spend noted
-at step 2 plus the build's, against the estimate of step 1.
+decisions, Not proved, Noted for later, Cost, Undo), then into the book and the close. One
+difference: the Cost line is the whole loop's, the plan run's spend noted at step 2 plus the
+build's, against the estimate of step 1.
 
 The owner can stop at any time. "Give me what you have" during the design is a partial plan and no
 build; during the build, the build's partial report. "Stop for tonight" is

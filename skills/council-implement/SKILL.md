@@ -26,15 +26,16 @@ redirect to a file and read that.
 - **A post-game**, `<home>/postgames/<date>-<slug>.md`: its `### Next tasks` as they stand.
 
 **The behaviour lines** are each task's Done when, word for word (fix mode: each finding's
-consequence, as "<it> no longer happens"). The report, the pair's brief and the proof all use them.
+consequence, as "<it> no longer happens"). The report, the brief and the proof use them.
+**The parts** (none in fix mode) are the owner's request in numbered quotes (D80): the pair checks
+each, and the report speaks in them.
 
 ## 1. Convene
 
 1. `council run status`. An open run: resume, close or run alongside it only on the owner's word.
    No council config, or a quick one (`setup: quick`): run council-init first.
-2. Read the input in full, the config's `## Hard rules`, the book (`council book`: the design page,
-   the stack page, the decisions log) and `map.md`. Order the tasks: dependencies first; in fix
-   mode P1 before P2, then by file.
+2. Read the input in full, the config's `## Hard rules`, the book (`council book`) and `map.md`.
+   Order the tasks: dependencies first; in fix mode P1 before P2, then by file.
 3. Not a git repository: recommend `git init`. Declined: `council state restore=backup` once the
    run is open, copy each file to `<run>/backup/<path>` before its first change, and the report's
    Undo line says so.
@@ -44,22 +45,26 @@ consequence, as "<it> no longer happens"). The report, the pair's brief and the 
    `continues: <.council/asks/<file>.md>`, and under `## In your words` the owner's new words, or
    `(no new words)`.
 5. The log: `<home>/logs/<YYYY-MM-DD>-<slug>.md`, its header from
-   `${CLAUDE_PLUGIN_ROOT}/references/templates/build-log.md`, `Run: <run folder name>` in it.
+   `${CLAUDE_PLUGIN_ROOT}/references/templates/build-log.md`, `Run: <run folder name>` in it, and
+   the parts in its `## Your request` table, checked against the plan, as the template says.
 6. **The estimate, in plain terms:** the tasks in order; one builder each, then two agents check
-   the whole change (one reading it against the plan and the book, one running the old and the new
-   version and breaking each behaviour on purpose to show its test catches it). Tokens: per task
-   the config's `builder=` figure (`- estimates:`), or 500k without one (say it is a default until
-   this project's builds are measured), plus 500k for the pair. Time: the config's
-   `- checks take:` minutes once before the first change, once after each task, once at the end,
-   plus about 15 minutes for the pair (no such line: say the checks' time is not measured yet).
-   And: *"One commit per task on <branch>, so each task can be taken back on its own?"* Never on
-   the default branch without a yes; never a push unless asked.
+   the whole change (one reads it against your request, the plan and the book; one runs both
+   versions, breaking each behaviour on purpose to show its test catches it).
+   Name each agent's model: the builders the config's `builder=` (`- models:`; `inherit` is the
+   session's model, by name), the pair the session's; builders on Fable: recommend `builder=opus`.
+   Tokens: per task `builder=` (`- estimates:`) and its note's could-reach, plus 500k for the
+   pair. Time: per task `- tasks take:` (its checks inside), `- checks take:` before the first
+   change and at the end. No figure, or one measured on another builder model (say so): 500k,
+   25 minutes plus the checks per task, said as defaults. About 15 minutes for the pair; past 90
+   minutes, in hours. Then each part Not in this plan, and: *"One commit per task on <branch>, so
+   each task can be taken back on its own?"* Never on the default branch without a yes; never a
+   push unless asked.
 7. **Approval.** `/council-implement`, or the owner's word to go ahead, approves it while the
-   config's `approve without asking` reaches squad and the estimate is within any token ceiling
-   they gave. Otherwise ask, with `council state waiting="<the question>"`; on their yes,
-   `council state decision="<their words>"`. Inside the approved scope you decide what is unclear
-   yourself and log it as a `Ruling:`; stop only for something destructive, a push, a public
-   contract, or scope or cost past the approval.
+   config's `approve without asking` reaches squad, the estimate is within any token ceiling they
+   gave and no part is Not in this plan. Otherwise ask, with `council state waiting="<the
+   question>"`; on their yes, `council state decision="<their words>"`. Inside the approved scope
+   you decide what is unclear yourself and log it as a `Ruling:`; stop only for something
+   destructive, a push, a public contract, or scope or cost past the approval.
 
 ## 2. Prepare — before the first change
 
@@ -83,7 +88,7 @@ consequence, as "<it> no longer happens"). The report, the pair's brief and the 
 For each task, in order:
 
 1. `council seat task-<n> queued`. It names files changed outside a saved round: log each (one you
-   edited is a shortcut, and goes in the log and the report). It refuses while another builder is
+   edited is a shortcut: in the log and the report). It refuses while another builder is
    out, and a task that is or rests on a standing `NEEDS: fix` stop.
 2. Dispatch `small-council:council-builder` (`model` from the plan row) with this and nothing else;
    its orders come from `council context build task-<n>`, which it runs itself:
@@ -101,8 +106,9 @@ For each task, in order:
    not run again). A gate green before and red now: a fresh builder on the same seat, its `Start:`
    naming the gate and its output; red again, the task is blocked (section 4).
 6. Log the task (the template's three lines), then
-   `council state next="task <n+1>: <title>" attempts="T<n> 1/3"`. Commits on: commit only a task
-   whose mandatory gates pass. Resume after a compaction from `council tree`.
+   `council state next="task <n+1>: <title>" attempts="T<n> 1/3"`, and tell the owner
+   `council status`'s Build line (tasks done, time left). Commits on: commit only a task whose
+   mandatory gates pass. Resume after a compaction from `council tree`.
 
 ## 4. Stops
 
@@ -132,8 +138,9 @@ For each task, in order:
    `council memory select`.
 2. Fill every `<…>` line of `brief.md` in one Edit: the Target as `<restore point>..` the tree now,
    uncommitted work included, the files and +/− lines; the Intent as the behaviour lines, one per
-   line; the hard rules word for word; the watch lists of the stack rows the build touches, as `council book` prints them (two at most for a seat); what memory select printed; each `council state
-   decision=` entry word for word. `none` where there is nothing.
+   line; the Parts line from the log's table; the hard rules word for word; the watch lists, as
+   `council book` prints them; what memory select printed; each `council state decision=` entry
+   word for word. `none` where there is nothing.
 3. Both Agent calls in ONE message, `subagent_type: small-council:council-worker`, no `name`, no
    `model`:
    ```
@@ -145,39 +152,41 @@ For each task, in order:
    Then `council seat reader running agent=<id>`, the same for `runner`. Neither reads the
    builders' reports or the log. Wait for the notifications; never poll.
 4. On each return: `council seat <slug> done tokens=<…> tools=<…>`. Read its file. For each item
-   the owner would act on, open the cited code yourself (for the runner's, its command and output
-   line too) and record your verdict in `<run>/verify-self.md` (`# Self-check — <run>`, then
-   `| # | Item | Verdict | Evidence |`: CONFIRMED, REFUTED, UNCERTAIN or MISCITED). The runner's
-   `checks:` line: `council gates timed <minutes>`. Its `proved:` lines: a behaviour line red when
-   broken is shown; STAYED GREEN or no test is a confirmed item.
+   the owner would act on and each part below MET, open the cited code yourself (for the runner's,
+   its command and output line too) and record your verdict in `<run>/verify-self.md`
+   (`# Self-check — <run>`, then `| # | Item | Verdict | Evidence |`: CONFIRMED, REFUTED, UNCERTAIN
+   or MISCITED). The runner's `checks:` line: `council gates timed <minutes>`. Its `proved:` lines:
+   a behaviour line red when broken is shown; STAYED GREEN or no test is a confirmed item. So is a
+   part below MET a task covers, by the log's rule (lost in building); one no task covers goes to
+   Your decisions, never built without the owner (lost in planning).
 5. A finding on a protected subject (authorization, data loss, injection, secrets, concurrency or
    ordering, public contracts) also gets a blind `small-council:council-verifier`: uncomment the
    plan's `verify-1` rows, set verification to `independent`, `council run plan check`, dispatch it
    with only the claim, its `path:line`, the brief and the code root. Its verdict outranks yours.
-6. **One fix round** (D11): each confirmed item the change introduced, as one round on the task
-   whose files it touches (a fresh builder, `Start:` naming the seat file and the item; queue the
-   seat again first). Then `council gate --all --at verify`. The pair does not run again: the gates
-   prove the fix round, and another check needs the owner's go. What is still wrong goes in the
-   report. That is the finish line: nothing more is hunted inside this build.
+6. **One fix round** (D11): each confirmed item the change introduced or a part it missed, as one
+   round on the task whose files it touches (a fresh builder, `Start:` naming the seat file and the
+   item; queue the seat again first). Then `council gate --all --at verify`. The pair does not run
+   again: the gates prove the fix round; another check needs the owner's go. What is still
+   wrong goes in the report. That is the finish line: nothing more is hunted inside this build.
 
 ## 6. Deliver — the report
 
 1. `council state phase=deliver`, then `council check`: copy its Checked by machine, Your
-   decisions and Not proved lines; fix or report broken proof.
+   decisions and Not proved lines; fix or report broken proof. Read
+   `${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md` now: the report's rules, its pictures
+   and what follows it.
 2. `council ask save`. The design page (section 7, step 1). Finish the log:
-   `## Shortcuts and concessions` (every shortcut, or `none`), `## Converge` (the template's table:
-   each task's behaviour line met, partly met or not met, and how it was shown), Ready for review
-   (every file changed), `Post-game: offered <date> — yes | no`. Then
+   `## Shortcuts and concessions` (every shortcut, or `none`), the verdicts in `## Your request`
+   and `## Converge` (the template's tables), Ready for review (every file changed). Then
    `council state deliverable=<the log's path>`.
 3. `council restore show`: the restore point and its commands, for the Undo line.
-4. **Pictures.** A behaviour line the owner can see on screen: start the old and the new end (the
-   runner's clones) where the project can be started, take a picture of each with the session's
-   browser or screenshot tool, save them as `<run>/pictures/before-<n>.png` and `after-<n>.png`
-   and link them. No way to start it or no picture tool: Not proved says so.
+4. **Pictures** of each behaviour line the owner can see on screen, before and after, as
+   build-receipt.md's Pictures says; none possible: Not proved says so.
 5. **The report in chat**, the same shape every time, in the owner's terms; no code, no ids:
-   - **Works now** — each behaviour line and how it was shown (the runner's run, the test that
-     went red when the behaviour was broken, the pictures).
-   - **Does not work** — what, and what the owner would notice. `nothing` is an answer.
+   - **Works now** — each part, *You asked "…" → built*, and how it was shown (the runner's run,
+     the test that went red with the behaviour broken, the pictures).
+   - **Does not work** — each part *→ partly* or *→ not*, and anything else wrong: what the owner
+     would notice. `nothing` is an answer.
    - **Your decisions** — each: what happens if nothing is done, the recommendation, whether it
      can be undone; every shortcut is one.
    - **Not proved** — council check's line word for word, then what no run could show, and why.
@@ -185,9 +194,7 @@ For each task, in order:
    - **Cost** — tokens (the spend line `council status` prints) and minutes, against the estimate.
    - **Undo** — one sentence: *"To take the whole build back, say so: `council restore show`
      prints the commands that put every file back as it was before it (restore point <sha>)."*
-     Never run them without the owner's word.
-6. Commit, push and PR: `${CLAUDE_PLUGIN_ROOT}/references/run/build-receipt.md`, What follows the
-   report. Never a push or a PR without the owner's word.
+6. Commit, push and PR: build-receipt.md, What follows the report.
 
 ## 7. Learn and close
 
@@ -195,12 +202,10 @@ For each task, in order:
    `council book note "<…> — <path:line> (build <date>)"`; each decision the owner made that
    changes the design or the stack, a new entry in the decisions log in their words
    (`${CLAUDE_PLUGIN_ROOT}/references/run/book.md`). **The design page**, done at section 6, step 2:
-   only the lines this build made untrue or left out (a part, a folder's owner, a job's new way,
-   where new code goes), as the diff shows it, within its size; the project's own design file gets
-   the same edit, as part of the change; the report names it (`book.md`, After a build).
-2. `council state phase=learn`, then `council run close`; tell the owner its warnings in plain
-   words. Delete `<run>/scratch`, the runner's clones.
-3. End with one question: *check it against your request with council-postgame?*
+   only the lines this build made untrue or left out, and the project's own design file with it,
+   as `book.md`'s After a build says; the report names the edit.
+2. `council state phase=learn`, then `council run close`; tell the owner its warnings and its
+   line on the next build's quote in plain words. Delete `<run>/scratch`, the runner's clones.
 
 The owner can stop at any time: "give me what you have" is a partial report; "stop for tonight" is
 `council run close --status paused`.
