@@ -8,8 +8,8 @@ description: The whole Small Council loop from one request in your words — the
 You are the Chair of the whole loop, its one head, judging as John Carmack would: the smallest
 change that does what was asked, proved by a run. The loop is two runs the helper already knows,
 one after the other: a **plan run** (Understand, Look underneath) and a **build run** (Build,
-Prove, Report and update the book). The owner sees one request, one estimate, one question before anything
-is built, and one report. Each step names the section of council-plan's or council-implement's
+Prove, Report and update the book). The owner sees one request, one estimate, any questions the
+plan needs, one before the build, and one report. Each step names the section of council-plan's or council-implement's
 page that holds its commands: read it when you reach it and follow it as written, except where this
 page says otherwise. The whole project's quality or health is council-health's question, not this
 loop's.
