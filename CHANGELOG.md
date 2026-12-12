@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.2.1] — 2026-12-12
+
+**In short:** a wording fix. `/council` now says truthfully which questions it asks you. Nothing
+it does has changed, and there is nothing to refresh in your projects.
+
 ### Fixed
 - **`/council` no longer promises a single question before the build.** Its opening said "one
   question before anything is built", but a run can also ask what is unclear and bring your
