@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- **`/council` no longer promises a single question before the build.** Its opening said "one
+  question before anything is built", but a run can also ask what is unclear and bring your
+  decisions while it plans. It now says so: any questions the plan needs, then one before the build.
+
 ## [2.2.0] — 2026-12-09
 
 **In short:** a build now checks the result against your own words, part by part. Up to three
