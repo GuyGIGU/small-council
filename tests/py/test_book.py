@@ -46,6 +46,32 @@ class PagesTest(support.Scratch):
         self.assertTrue(book.page(home, "decisions").memory)
         self.assertEqual(book.page(home, "decisions").path, home + "/conventions.md")
 
+    def test_an_own_log_with_a_standing_rulings_section_is_read_by_it_only(self) -> None:
+        home = self.home("# c\n## Book\n- decisions: docs/decisions.md\n")
+        self.write("docs/decisions.md", "# Decisions\n\n## Standing Rulings\n- a ruling\n\n## History\n- old\n")
+        self.assertTrue(book.page(home, "decisions").standing)
+        self.write("docs/decisions.md", "# Decisions\n\n### Standing rulings\n- a ruling\n## History\n")
+        self.assertFalse(book.page(home, "decisions").standing)       # a ## heading only, as every section's
+        self.write("docs/decisions.md", "# Decisions\n- standing rulings are below\n")
+        self.assertFalse(book.page(home, "decisions").standing)
+
+    def test_a_build_tasks_orders_name_the_section(self) -> None:
+        from council.commands import book as command
+        home = self.home("# c\n## Book\n- decisions: docs/decisions.md\n")
+        self.write("docs/decisions.md", "# Decisions\n## Standing rulings\n- a ruling\n")
+        self.assertTrue(command.one_line(home).endswith(
+            "decisions %s/docs/decisions.md (## Standing rulings only)" % self.tmp.as_posix()))
+
+    def test_the_memory_file_a_folder_or_a_missing_log_is_never_read_by_a_section(self) -> None:
+        home = self.home("# c\n## Book\n- decisions: memory\n")
+        self.write(".council/conventions.md", "# memory\n## Standing rulings\n- a ruling\n")
+        self.assertFalse(book.page(home, "decisions").standing)       # the memory file keeps its ## Decisions (D)
+        home = self.home("# c\n## Book\n- decisions: docs/adr\n")
+        (self.tmp / "docs" / "adr").mkdir(parents=True)
+        self.assertFalse(book.page(home, "decisions").standing)
+        home = self.home("# c\n## Book\n- decisions: docs/gone.md\n")
+        self.assertFalse(book.page(home, "decisions").standing)
+
 
 class AddTest(support.Scratch):
     def setUp(self) -> None:

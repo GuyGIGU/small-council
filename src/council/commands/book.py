@@ -51,6 +51,9 @@ def described(page: book.Page) -> str:
     said = "%s: %s" % (page.name, page.path)
     if page.memory:
         said += " (the memory file: its ## Decisions (D) section)"
+    if page.standing:
+        said += (" (its ## Standing rulings section only: the history below it is read when a task needs it; a new "
+                 "ruling goes under that heading)")
     return said if page.there else said + " — " + MISSING[page.name]
 
 
@@ -84,7 +87,8 @@ def known(home: str) -> str:
 def one_line(home: str) -> str:
     """The first three pages on one line, for a build task's orders."""
     return "Read first, before anything else — the book: " + " · ".join(
-        "%s %s" % (page.name, page.path if page.there else "(none yet)")
+        "%s %s%s" % (page.name, page.path if page.there else "(none yet)",
+                     " (## Standing rulings only)" if page.standing else "")
         for page in book.pages(home) if page.name in book.READ_FIRST)
 
 
