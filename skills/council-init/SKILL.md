@@ -183,7 +183,7 @@ Then:
 1. **The CLAUDE.md pointer** — in `AGENTS.md` instead if that's the repo's convention; create
    `CLAUDE.md` if neither exists. Idempotent: replace an existing marked block in place, including a
    legacy `<!-- ultra-council:begin -->` block, rather than appending a second one. Fill the
-   decisions log's path as `council book` prints it.
+   decisions log's path as `council book` prints it, with its section when it names one.
    ```
    <!-- small-council:begin -->
    ## Small Council

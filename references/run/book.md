@@ -28,6 +28,11 @@ architecture doc that holds the stack) is named for both.
   `.council/refs/`, or `—`. Propose them with the reasons; the owner adds or drops any.
 - **The decisions log** adopted from the project is read in place: its entries are not copied into
   memory. With none, decisions are memory's D entries, filed only on the owner's words (D28, D53).
+- **A long log gets a Standing rulings section** (D86): the rulings that stand, each in the owner's
+  words with its date, under a `## Standing rulings` heading at the log's top, the history below it.
+  Every agent then reads that section only, and a new ruling goes under it. `council book` says so on
+  the decisions line, and `council doctor` names an own log past 25 KB that has none. Setup proposes
+  the section on such a log, and moves rulings into it only on the owner's yes.
 - **Known problems** starts empty.
 - Propose the pages with the rest of Phase E and write them on the owner's yes, as every Phase E item is.
 
@@ -65,6 +70,8 @@ section 6, step 2), the Chair edits the page:
 ## Who reads it
 
 - **Every agent reads the design page, the stack page and the decisions log before anything else.**
+  A decisions log with a `## Standing rulings` section is read by that section only; the history below
+  it is read when a task needs it (D86).
   A review's brief lists them (`council run open council-review` fills its `## The book`), a build
   task's orders name them on their first line (`council context build`), and any other brief has a
   `## The book` section with the lines `council book` prints.

@@ -10722,6 +10722,50 @@ def book_in_doctor(tmp):
 
 
 @part("book")
+def book_standing_rulings(tmp):
+    """A long decisions log read by its top section (D86): a log of the project's own with a ## Standing rulings
+    section is named on council book's decisions line and in a review's brief as read by that section only, a new
+    ruling going under it; council doctor warns on an own log past 25 KB with no such section, and not once it has
+    one."""
+    def finding(out, text):
+        lines = out.splitlines()
+        at = next((i for i, line in enumerate(lines) if line.startswith("WARN") and text in line), None)
+        return "" if at is None else lines[at] + "\n" + (lines[at + 1] if at + 1 < len(lines) else "")
+
+    repo = setup_repo(tmp, "book-standing", {"a.py": "1\n"})
+    council(repo, "init", "scaffold", "--quick")
+    cfg = os.path.join(repo, ".council", "council.config.md")
+    write(cfg, read(cfg).replace("- decisions: memory", "- decisions: docs/decisions.md", 1))
+    log = os.path.join(repo, "docs", "decisions.md")
+    history = "".join("- %d. an idea tried and dropped, with its reason written out in full, as a log keeps it\n" % n
+                      for n in range(400))
+    write(log, "# Decisions\n\n## History\n" + history)
+    code, out, err = council(repo, "doctor")
+    said = finding(out, "the decisions log")
+    check("doctor: an own decisions log past 25 KB with no ## Standing rulings section is a WARN naming it, its size "
+          "and the heading to add at its top",
+          code == 0 and "(docs/decisions.md) is 3" in said and "no ## Standing rulings section" in said
+          and "`## Standing rulings` heading at its top" in said, out + err)
+    code, out, err = council(repo, "book")
+    check("book: an own log with no such section is named by its path alone",
+          code == 0 and "decisions: %s/docs/decisions.md\n" % slash(repo) in out, out + err)
+    write(log, "# Decisions\n\n## Standing rulings\n- 2026-12-19: one log per project\n\n## History\n" + history)
+    code, out, err = council(repo, "book")
+    check("book: an own log with a ## Standing rulings section is read by it only, a new ruling going under it",
+          code == 0 and "decisions: %s/docs/decisions.md (its ## Standing rulings section only: the history below it "
+          "is read when a task needs it; a new ruling goes under that heading)\n" % slash(repo) in out, out + err)
+    code, out, err = council(repo, "doctor")
+    check("doctor: with the section, nothing is said of the decisions log",
+          code == 0 and "the decisions log" not in out, out + err)
+    code, run, err = council(repo, "run", "open", "council-review")
+    brief = read(os.path.join(run.strip(), "brief.md"))
+    check("run open council-review: the brief's ## The book names the decisions log with its section",
+          code == 0 and "\n- decisions: %s/docs/decisions.md (its ## Standing rulings section only" % slash(repo)
+          in brief, brief[:2500])
+    council(repo, "run", "close", "--status", "abandoned")
+
+
+@part("book")
 def book_rulings_note_in_doctor(tmp):
     """A design ruling the owner gave in chat, outside a run, was forgotten and argued again. council-init's note in
     CLAUDE.md now tells every session to add such a ruling to the decisions log at once; council doctor names a note

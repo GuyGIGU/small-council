@@ -1,7 +1,8 @@
 """council doctor's book findings (D52, references/run/book.md), read through the book's own reader: a config with
 no `## Book` section (a setup from before the book); a page the section names at the project's own place that isn't
 there; no design page or stack page yet (the decisions log and known problems may wait for their first entry); and a
-design page or stack page past its size. All are warnings: a run still goes, but every agent starts weaker."""
+design page or stack page past its size; and a decisions log of the project's own past LOG_BYTES with no
+`## Standing rulings` section (D86). All are warnings: a run still goes, but every agent starts weaker."""
 from __future__ import annotations
 
 import os
@@ -9,6 +10,8 @@ import os
 from council.commands.doctor import Doctor
 from council.records import book, paths
 from council.records import home as where
+
+LOG_BYTES = 25 * 1024   # a decisions log every agent reads whole, past this, is worth a Standing rulings section (D86)
 
 REFRESH = ("run a council-init refresh: it adopts the project's own design, stack and decisions files or writes the "
            "pages, and names each under ## Book (references/run/book.md)")
@@ -37,6 +40,7 @@ def report(doc: Doctor) -> None:
     for page in pages:
         if page.name in book.LINES and not (page.name == "stack" and page.path == book.page(doc.home, "design").path):
             size(doc, page)
+    log(doc, book.page(doc.home, "decisions"))
 
 
 def missing(doc: Doctor, page: book.Page) -> None:
@@ -65,6 +69,20 @@ def size(doc: Doctor, page: book.Page) -> None:
                  "propose cuts to the owner as numbered lines, never a rewrite: a line stays only if removing it "
                  "would change what an agent does, and every rule keeps its reason and date (references/run/book.md, "
                  "What earns a line)")
+
+
+def log(doc: Doctor, page: book.Page) -> None:
+    """A decisions log of the project's own, past LOG_BYTES and read whole: every agent reads all of it first (D86)."""
+    native = where.native(page.path)
+    if page.memory or page.standing or not os.path.isfile(native):
+        return
+    size_kb = os.path.getsize(native) // 1024
+    if size_kb * 1024 > LOG_BYTES:
+        doc.warn("the decisions log (%s) is %d KB with no ## Standing rulings section: every agent reads all of it "
+                 "before anything else" % (_shown(doc, page.path), size_kb),
+                 "put the rulings that stand under a `## Standing rulings` heading at its top, the history below it: "
+                 "every agent then reads that section only, and a new ruling goes under it (references/run/book.md, "
+                 "Who reads it)")
 
 
 def _called(name: str) -> str:

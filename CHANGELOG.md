@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- **A long decisions log can be read by its top section only.** When a project keeps its own decisions
+  log, put the rulings that stand under a `## Standing rulings` heading at its top and the history
+  below it. Every agent then reads that section only, and a new ruling goes under it, so the project
+  keeps one log without each agent reading its whole history first. `council book` says so on the
+  decisions line, and `council doctor` names an own log past 25 KB that has no such section (D86).
+
 ## [2.2.1] — 2026-12-12
 
 **In short:** a wording fix. `/council` now says truthfully which questions it asks you. Nothing
