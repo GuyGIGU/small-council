@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-20
+
+**In short:** a project that keeps its own decisions log can put the rulings that stand under a
+`## Standing rulings` heading at its top, and agents then read only that part. Nothing changes in a
+project until you add the heading; `council doctor` names a long log that would gain from one.
+
 ### Added
 - **A long decisions log can be read by its top section only.** When a project keeps its own decisions
   log, put the rulings that stand under a `## Standing rulings` heading at its top and the history
