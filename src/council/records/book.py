@@ -22,17 +22,20 @@ MEMORY = "memory"                      # the decisions log's word for the memory
 FOUND, WAIVED = "Found, not fixed", "Not to raise again"
 TEMPLATE = "known-problems.md"
 LINES = {"design": 120, "stack": 60}   # a page's size, at most (references/run/book.md's table)
+STANDING = "standing rulings"          # an own decisions log's section every agent reads; a new ruling goes there (D86)
 
 
 class Page(NamedTuple):
     """One page of the book: its name, its path (absolute, / separators), whether the config names it (adopted or
-    set), whether a file or folder is there, and whether it is the memory file (the decisions log's default)."""
+    set), whether a file or folder is there, whether it is the memory file (the decisions log's default), and whether
+    it is a decisions log read by its `## Standing rulings` section only (D86)."""
 
     name: str
     path: str
     configured: bool
     there: bool
     memory: bool = False
+    standing: bool = False
 
 
 def _root(home: str) -> str:
@@ -71,8 +74,18 @@ def pages(home: str) -> list[Page]:
         kept = name == "decisions" and (not value or value.lower() == MEMORY)
         path = memory.absolute(root, value) if value and not kept else default(home, name)
         path = path.replace("\\", "/")
-        out.append(Page(name, path, bool(value), os.path.exists(where.native(path)), kept))
+        standing = name == "decisions" and not kept and has_standing(path)
+        out.append(Page(name, path, bool(value), os.path.exists(where.native(path)), kept, standing))
     return out
+
+
+def has_standing(path: str) -> bool:
+    """Whether the file at path has a `## Standing rulings` heading (any capitals): a decisions log with one is read by
+    that section only, and a new ruling goes under it (D86). False for a folder, a missing file or one with none."""
+    native = where.native(path)
+    data = paths.contents(native) if os.path.isfile(native) else None
+    text = data.decode("utf-8", "replace") if data else ""
+    return any(cells.heading(line) == STANDING for line in cells.lines_of(text))
 
 
 def page(home: str, name: str) -> Page:

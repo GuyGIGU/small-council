@@ -129,7 +129,8 @@ go on the book's stack page, not here.>
 <!-- The project's book (references/run/book.md): every agent reads the design page, the stack page and the
      decisions log before anything else, and a review reads known problems. Where the project keeps its own such
      file, setup names it here in place of the default, and never writes a second one. `decisions: memory` is the
-     memory file's ## Decisions (D) section. `council book` prints where each page is, and the watch lists the
+     memory file's ## Decisions (D) section; a log of the project's own with a ## Standing rulings section is read by
+     that section only (D86). `council book` prints where each page is, and the watch lists the
      stack page's rows name: the checklist pages for each part of the stack (references/watch-lists.md), which a
      brief names for the parts its work touches. There is no roster of expert seats. -->
 
